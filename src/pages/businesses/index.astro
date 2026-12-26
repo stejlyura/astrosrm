@@ -2,7 +2,6 @@
 import AppLayout from '../../layouts/AppLayout.astro';
 import {
 	BUSINESS_STATUSES,
-	BUSINESS_STATUS_BADGES,
 	BUSINESS_STATUS_LABELS,
 } from '../../lib/constants';
 import { listBusinesses, type Business } from '../../lib/db';
@@ -101,32 +100,25 @@ try {
 
 		<div class="flex items-center gap-4 text-xs text-zinc-500">
 			<span>Компаній: <strong id="total-count" class="font-semibold tabular-nums text-zinc-900">{businesses.length}</strong></span>
-			<span>Сума: <strong id="total-amount" class="font-semibold tabular-nums text-zinc-900">0</strong> ₴</span>
 			<span class="hidden text-zinc-400 xl:inline">Shift + колесо для прокрутки</span>
 		</div>
 	</section>
 
 	<!-- Wide horizontally scrollable table -->
 	<div class="overflow-x-auto rounded-lg border border-zinc-200 bg-white shadow-2xs">
-		<table class="w-full min-w-[1720px] border-collapse text-left text-sm">
+		<table class="w-full min-w-[1280px] border-collapse text-left text-sm">
 			<thead>
 				<tr class="border-b border-zinc-200 bg-zinc-50/90 text-xs font-medium text-zinc-500">
-					<th class="sticky left-0 z-20 w-[220px] border-r border-zinc-200 bg-zinc-50 px-3 py-2.5">
+					<th class="sticky left-0 z-20 w-[240px] border-r border-zinc-200 bg-zinc-50 px-3 py-2.5">
 						Компанія (відкрити)
 					</th>
-					<th class="w-[165px] px-2.5 py-2.5">Область</th>
-					<th class="w-[130px] px-2.5 py-2.5">Місто</th>
-					<th class="w-[180px] px-2.5 py-2.5">Адреса (скороч.)</th>
-					<th class="w-[135px] px-2.5 py-2.5">Сфера</th>
-					<th class="w-[160px] px-2.5 py-2.5">Телефон</th>
-					<th class="w-[135px] px-2.5 py-2.5">Контакт</th>
-					<th class="w-[140px] px-2.5 py-2.5">Статус</th>
-					<th class="w-[130px] px-2.5 py-2.5">Наст. дзвінок</th>
-					<th class="w-[100px] px-2.5 py-2.5 text-right">Сума ₴</th>
-					<th class="w-[65px] px-2 py-2.5 text-center">Дзв.</th>
-					<th class="w-[210px] px-2.5 py-2.5">Нотатка (скороч.)</th>
-					<th class="w-[95px] px-2.5 py-2.5">Оновлено</th>
-					<th class="w-[44px] px-2 py-2.5"></th>
+					<th class="w-[175px] px-2.5 py-2.5">Область</th>
+					<th class="w-[150px] px-2.5 py-2.5">Місто</th>
+					<th class="w-[240px] px-2.5 py-2.5">Адреса (скороч.)</th>
+					<th class="w-[160px] px-2.5 py-2.5">Сфера</th>
+					<th class="w-[170px] px-2.5 py-2.5">Телефон</th>
+					<th class="w-[100px] px-2.5 py-2.5">Оновлено</th>
+					<th class="w-[45px] px-2 py-2.5"></th>
 				</tr>
 
 				<!-- Quick add row -->
@@ -181,48 +173,6 @@ try {
 							id="new-phone"
 							type="text"
 							placeholder="+380..."
-							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm focus:border-zinc-500 focus:outline-none"
-						/>
-					</td>
-					<td class="px-2 py-1.5">
-						<input
-							id="new-contact"
-							type="text"
-							placeholder="ОПР / імʼя"
-							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm focus:border-zinc-500 focus:outline-none"
-						/>
-					</td>
-					<td class="px-2 py-1.5">
-						<select
-							id="new-status"
-							class="h-8 w-full rounded border border-zinc-300 bg-white px-1.5 text-xs focus:border-zinc-500 focus:outline-none"
-						>
-							{BUSINESS_STATUSES.map((status) => (
-								<option value={status}>{BUSINESS_STATUS_LABELS[status]}</option>
-							))}
-						</select>
-					</td>
-					<td class="px-2 py-1.5">
-						<input
-							id="new-next-call"
-							type="date"
-							class="h-8 w-full rounded border border-zinc-300 bg-white px-1.5 text-xs focus:border-zinc-500 focus:outline-none"
-						/>
-					</td>
-					<td class="px-2 py-1.5">
-						<input
-							id="new-amount"
-							type="number"
-							placeholder="0"
-							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-right text-sm tabular-nums focus:border-zinc-500 focus:outline-none"
-						/>
-					</td>
-					<td class="px-2 py-1.5 text-center text-xs text-zinc-400">0</td>
-					<td class="px-2 py-1.5">
-						<input
-							id="new-note"
-							type="text"
-							placeholder="Нотатка..."
 							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm focus:border-zinc-500 focus:outline-none"
 						/>
 					</td>
@@ -314,60 +264,6 @@ try {
 							</div>
 						</td>
 
-						<td class="px-1.5 py-1">
-							<input
-								data-field="contact_person"
-								type="text"
-								value={biz.contact_person}
-								class="h-8 w-full truncate rounded border border-transparent bg-transparent px-1.5 text-xs text-zinc-700 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none"
-							/>
-						</td>
-
-						<td class="px-1.5 py-1">
-							<select
-								data-field="status"
-								class={`h-8 w-full cursor-pointer rounded border px-1.5 text-xs font-medium focus:outline-none ${BUSINESS_STATUS_BADGES[biz.status]}`}
-							>
-								{BUSINESS_STATUSES.map((status) => (
-									<option value={status} selected={biz.status === status}>
-										{BUSINESS_STATUS_LABELS[status]}
-									</option>
-								))}
-							</select>
-						</td>
-
-						<td class="px-1.5 py-1">
-							<input
-								data-field="next_call_at"
-								type="date"
-								value={biz.next_call_at}
-								class="h-8 w-full rounded border border-transparent bg-transparent px-1 text-xs tabular-nums text-zinc-700 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none"
-							/>
-						</td>
-
-						<td class="px-1.5 py-1">
-							<input
-								data-field="amount"
-								type="number"
-								value={biz.amount}
-								class="h-8 w-full rounded border border-transparent bg-transparent px-1.5 text-right text-xs tabular-nums text-zinc-800 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none"
-							/>
-						</td>
-
-						<td class="px-2 py-1 text-center text-xs tabular-nums text-zinc-500">
-							{biz.calls_count}
-						</td>
-
-						<td class="px-1.5 py-1">
-							<input
-								data-field="note"
-								type="text"
-								value={biz.note}
-								title={biz.note}
-								class="h-8 w-full truncate rounded border border-transparent bg-transparent px-1.5 text-xs text-zinc-600 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none"
-							/>
-						</td>
-
 						<td class="px-2.5 py-1 text-xs tabular-nums text-zinc-400" data-updated>
 							{biz.updated_at.slice(0, 10)}
 						</td>
@@ -400,8 +296,6 @@ try {
 
 	<script>
 		import {
-			BUSINESS_STATUSES,
-			BUSINESS_STATUS_BADGES,
 			BUSINESS_STATUS_LABELS,
 			type BusinessStatus,
 		} from '../../lib/constants';
@@ -429,7 +323,6 @@ try {
 		const emptyState = document.getElementById('empty-state') as HTMLDivElement;
 		const globalStatus = document.getElementById('global-status') as HTMLSpanElement;
 		const totalCountEl = document.getElementById('total-count') as HTMLElement;
-		const totalAmountEl = document.getElementById('total-amount') as HTMLElement;
 
 		const filterQ = document.getElementById('filter-q') as HTMLInputElement;
 		const filterRegion = document.getElementById('filter-region') as HTMLSelectElement;
@@ -443,11 +336,6 @@ try {
 		const newAddress = document.getElementById('new-address') as HTMLInputElement;
 		const newCategory = document.getElementById('new-category') as HTMLInputElement;
 		const newPhone = document.getElementById('new-phone') as HTMLInputElement;
-		const newContact = document.getElementById('new-contact') as HTMLInputElement;
-		const newStatus = document.getElementById('new-status') as HTMLSelectElement;
-		const newNextCall = document.getElementById('new-next-call') as HTMLInputElement;
-		const newAmount = document.getElementById('new-amount') as HTMLInputElement;
-		const newNote = document.getElementById('new-note') as HTMLInputElement;
 		const addBtn = document.getElementById('add-business-btn') as HTMLButtonElement;
 
 		let statusTimer: number | undefined;
@@ -467,12 +355,6 @@ try {
 		function updateSummary(): void {
 			const rows = tbody.querySelectorAll<HTMLTableRowElement>('tr[data-id]');
 			totalCountEl.textContent = String(rows.length);
-			let sum = 0;
-			rows.forEach((row) => {
-				const amountInput = row.querySelector<HTMLInputElement>('input[data-field="amount"]');
-				sum += Number(amountInput?.value ?? 0) || 0;
-			});
-			totalAmountEl.textContent = sum.toLocaleString('uk-UA');
 			emptyState.classList.toggle('hidden', rows.length > 0);
 		}
 
@@ -487,11 +369,6 @@ try {
 					(r) => `<option value="${r.id}" ${biz.region === r.id ? 'selected' : ''}>${r.shortName}</option>`,
 				),
 			].join('');
-
-			const statusOptions = BUSINESS_STATUSES.map(
-				(s) =>
-					`<option value="${s}" ${biz.status === s ? 'selected' : ''}>${BUSINESS_STATUS_LABELS[s]}</option>`,
-			).join('');
 
 			tr.innerHTML = `
 				<td class="sticky left-0 z-10 border-r border-zinc-200 bg-white px-3 py-1.5 group-hover:bg-zinc-50">
@@ -520,24 +397,6 @@ try {
 						${biz.phone ? `<a href="tel:${biz.phone}" title="Зателефонувати" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs text-emerald-700 hover:bg-emerald-50">☎</a>` : ''}
 					</div>
 				</td>
-				<td class="px-1.5 py-1">
-					<input data-field="contact_person" type="text" class="h-8 w-full truncate rounded border border-transparent bg-transparent px-1.5 text-xs text-zinc-700 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none" />
-				</td>
-				<td class="px-1.5 py-1">
-					<select data-field="status" class="h-8 w-full cursor-pointer rounded border px-1.5 text-xs font-medium focus:outline-none ${BUSINESS_STATUS_BADGES[biz.status]}">
-						${statusOptions}
-					</select>
-				</td>
-				<td class="px-1.5 py-1">
-					<input data-field="next_call_at" type="date" class="h-8 w-full rounded border border-transparent bg-transparent px-1 text-xs tabular-nums text-zinc-700 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none" />
-				</td>
-				<td class="px-1.5 py-1">
-					<input data-field="amount" type="number" class="h-8 w-full rounded border border-transparent bg-transparent px-1.5 text-right text-xs tabular-nums text-zinc-800 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none" />
-				</td>
-				<td class="px-2 py-1 text-center text-xs tabular-nums text-zinc-500">${biz.calls_count}</td>
-				<td class="px-1.5 py-1">
-					<input data-field="note" type="text" class="h-8 w-full truncate rounded border border-transparent bg-transparent px-1.5 text-xs text-zinc-600 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none" />
-				</td>
 				<td class="px-2.5 py-1 text-xs tabular-nums text-zinc-400" data-updated></td>
 				<td class="px-1.5 py-1 text-center">
 					<button type="button" data-delete title="Видалити бізнес" class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-zinc-400 opacity-50 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100">×</button>
@@ -551,12 +410,6 @@ try {
 			addrInput.title = biz.address;
 			(tr.querySelector('input[data-field="category"]') as HTMLInputElement).value = biz.category;
 			(tr.querySelector('input[data-field="phone"]') as HTMLInputElement).value = biz.phone;
-			(tr.querySelector('input[data-field="contact_person"]') as HTMLInputElement).value = biz.contact_person;
-			(tr.querySelector('input[data-field="next_call_at"]') as HTMLInputElement).value = biz.next_call_at;
-			(tr.querySelector('input[data-field="amount"]') as HTMLInputElement).value = String(biz.amount);
-			const noteInput = tr.querySelector('input[data-field="note"]') as HTMLInputElement;
-			noteInput.value = biz.note;
-			noteInput.title = biz.note;
 			(tr.querySelector('[data-updated]') as HTMLElement).textContent = biz.updated_at.slice(0, 10);
 
 			return tr;
@@ -606,11 +459,6 @@ try {
 						address: newAddress.value,
 						category: newCategory.value,
 						phone: newPhone.value,
-						contact_person: newContact.value,
-						status: newStatus.value,
-						next_call_at: newNextCall.value,
-						amount: Number(newAmount.value || 0),
-						note: newNote.value,
 					}),
 				});
 
@@ -626,11 +474,6 @@ try {
 				newAddress.value = '';
 				newCategory.value = '';
 				newPhone.value = '';
-				newContact.value = '';
-				newStatus.value = 'new';
-				newNextCall.value = '';
-				newAmount.value = '';
-				newNote.value = '';
 				newName.focus();
 				updateSummary();
 				setSaveStatus('Додано');
@@ -643,16 +486,14 @@ try {
 			void handleCreate();
 		});
 
-		[newName, newCity, newAddress, newCategory, newPhone, newContact, newAmount, newNote].forEach(
-			(input) => {
-				input.addEventListener('keydown', (event) => {
-					if (event.key === 'Enter') {
-						event.preventDefault();
-						void handleCreate();
-					}
-				});
-			},
-		);
+		[newName, newCity, newAddress, newCategory, newPhone].forEach((input) => {
+			input.addEventListener('keydown', (event) => {
+				if (event.key === 'Enter') {
+					event.preventDefault();
+					void handleCreate();
+				}
+			});
+		});
 
 		tbody.addEventListener('change', async (event) => {
 			const target = event.target;
@@ -661,18 +502,11 @@ try {
 			const row = target.closest<HTMLTableRowElement>('tr[data-id]');
 			if (!field || !row) return;
 
-			const value = field === 'amount' ? Number(target.value || 0) : target.value;
-
-			if (field === 'status' && target instanceof HTMLSelectElement) {
-				const badge = BUSINESS_STATUS_BADGES[target.value as BusinessStatus];
-				target.className = `h-8 w-full cursor-pointer rounded border px-1.5 text-xs font-medium focus:outline-none ${badge}`;
-			}
-
 			setSaveStatus('Збереження...');
 			const res = await fetch(`/api/businesses/${row.dataset.id}`, {
 				method: 'PATCH',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ [field]: value }),
+				body: JSON.stringify({ [field]: target.value }),
 			});
 
 			if (!res.ok) {
@@ -683,8 +517,7 @@ try {
 			const updated = (await res.json()) as BusinessDto;
 			const dateEl = row.querySelector<HTMLElement>('[data-updated]');
 			if (dateEl) dateEl.textContent = updated.updated_at.slice(0, 10);
-			if (field === 'amount') updateSummary();
-			if (field === 'address' || field === 'note') target.title = String(value);
+			if (field === 'address') target.title = target.value;
 			setSaveStatus('Збережено');
 		});
 
