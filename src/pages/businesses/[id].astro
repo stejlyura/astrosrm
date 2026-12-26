@@ -802,19 +802,31 @@ const netProfit = paidTotal - business.expenses_amount;
 
 			<!-- 8. Business TODOs -->
 			<section class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
-				<h2 class="mb-3 text-sm font-semibold text-zinc-900">TODO по цьому бізнесу</h2>
+				<h2 class="mb-3 text-sm font-semibold text-zinc-900">TODO та завдання на сьогодні</h2>
 
 				<form id="biz-todo-form" class="mb-3 space-y-2 rounded-md border border-zinc-200 bg-zinc-50/70 p-2.5">
+					<div class="flex flex-wrap gap-1">
+						{['Написати', 'Уточнити', 'Попросити', 'Нагадати'].map((tpl) => (
+							<button
+								type="button"
+								data-biz-quick-todo={tpl}
+								class="cursor-pointer rounded border border-zinc-200 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-100"
+							>
+								+ {tpl}
+							</button>
+						))}
+					</div>
 					<div class="flex flex-wrap gap-2">
 						<input
 							id="biz-todo-title"
 							type="text"
-							placeholder="Нове завдання по клієнту..."
+							placeholder="Написати, уточнити, попросити..."
 							class="h-8 min-w-[200px] flex-1 rounded border border-zinc-300 bg-white px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
 						/>
 						<input
 							id="biz-todo-due"
 							type="date"
+							value={today}
 							class="h-8 rounded border border-zinc-300 bg-white px-2 text-xs focus:border-zinc-500 focus:outline-none"
 						/>
 						<select
@@ -1432,6 +1444,17 @@ const netProfit = paidTotal - business.expenses_amount;
 			todoEmpty.classList.toggle('hidden', todoList.querySelectorAll('li').length > 0);
 		}
 
+		todoForm.addEventListener('click', (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLElement)) return;
+			const btn = target.closest<HTMLButtonElement>('[data-biz-quick-todo]');
+			if (!btn) return;
+			const tpl = btn.dataset.bizQuickTodo ?? '';
+			todoDue.value = new Date().toISOString().slice(0, 10);
+			todoTitle.value = `${tpl}: `;
+			todoTitle.focus();
+		});
+
 		function appendTodoRow(created: { id: number; title: string; due_date: string; priority: string }): void {
 			const li = document.createElement('li');
 			li.dataset.todoId = String(created.id);
@@ -1479,7 +1502,7 @@ const netProfit = paidTotal - business.expenses_amount;
 			};
 			appendTodoRow(created);
 			todoTitle.value = '';
-			todoDue.value = '';
+			todoDue.value = new Date().toISOString().slice(0, 10);
 			todoPriority.value = 'normal';
 		});
 

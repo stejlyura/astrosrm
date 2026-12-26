@@ -8,6 +8,7 @@ import {
 } from '../lib/constants';
 import {
 	getDashboardSummary,
+	getTodayIsoDate,
 	listBusinessOptions,
 	listTodos,
 	type BusinessOption,
@@ -46,6 +47,9 @@ try {
 }
 
 const topRegions = [...summary.regionStats].sort((a, b) => b.total - a.total).slice(0, 6);
+const todayIso = getTodayIsoDate();
+const todayTodosCount = todos.filter((t) => !t.done && t.due_date !== '' && t.due_date <= todayIso).length;
+const QUICK_TODO_TEMPLATES = ['Написати', 'Уточнити', 'Попросити', 'Нагадати', 'Скинути КП'] as const;
 
 function formatMultiCurrency(usd: number, uah: number): string {
 	const parts: string[] = [];
@@ -190,17 +194,39 @@ const ALERT_BADGE_MAP = {
 
 		<!-- Business-linked TODOs -->
 		<div class="flex flex-col rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs lg:col-span-5">
-			<div class="mb-3 flex items-center justify-between">
+			<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
 				<div>
-					<h2 class="text-sm font-semibold text-zinc-900">TODO по бізнесах</h2>
-					<p class="text-xs text-zinc-400">Оберіть бізнес із бази та запишіть завдання</p>
+					<h2 class="text-sm font-semibold text-zinc-900">TODO та завдання на сьогодні</h2>
+					<p class="text-xs text-zinc-400">Оберіть бізнес і шаблон або впишіть своє</p>
 				</div>
-				<span id="todo-counter" class="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium tabular-nums text-zinc-600">
-					{todos.filter((t) => !t.done).length} активних
-				</span>
+				<div class="flex items-center gap-1.5">
+					<button
+						id="todo-filter-today"
+						type="button"
+						data-today-filter="0"
+						class="cursor-pointer rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100"
+					>
+						На сьогодні: <span id="todo-today-count" class="tabular-nums font-semibold">{todayTodosCount}</span>
+					</button>
+					<span id="todo-counter" class="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium tabular-nums text-zinc-600">
+						{todos.filter((t) => !t.done).length} активних
+					</span>
+				</div>
 			</div>
 
 			<form id="todo-form" class="mb-3 space-y-2 rounded-md border border-zinc-200 bg-zinc-50/70 p-2.5">
+				<div class="flex flex-wrap gap-1">
+					{QUICK_TODO_TEMPLATES.map((tpl) => (
+						<button
+							type="button"
+							data-quick-todo={tpl}
+							class="cursor-pointer rounded border border-zinc-200 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-100"
+						>
+							+ {tpl}
+						</button>
+					))}
+				</div>
+
 				<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
 					<select
 						id="todo-business"
@@ -218,6 +244,7 @@ const ALERT_BADGE_MAP = {
 						<input
 							id="todo-due"
 							type="date"
+							value={todayIso}
 							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-xs text-zinc-700 focus:border-zinc-500 focus:outline-none"
 						/>
 						<select
@@ -235,7 +262,7 @@ const ALERT_BADGE_MAP = {
 					<input
 						id="todo-title"
 						type="text"
-						placeholder="Що зробити: зателефонувати, надіслати КП..."
+						placeholder="Написати, уточнити, попросити..."
 						class="h-8 flex-1 rounded border border-zinc-300 bg-white px-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:outline-none"
 					/>
 					<button
@@ -252,6 +279,7 @@ const ALERT_BADGE_MAP = {
 					<li
 						data-todo-id={todo.id}
 						data-done={todo.done}
+						data-due={todo.due_date}
 						class="group flex items-start justify-between gap-2 py-2"
 					>
 						<label class="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
@@ -387,6 +415,10 @@ const ALERT_BADGE_MAP = {
 		)}
 	</section>
 
+	<script define:vars={{ todayIsoValue: todayIso }}>
+		window.__CRM_TODAY_ISO__ = todayIsoValue;
+	</script>
+
 	<script>
 		interface TodoResponseItem {
 			id: number;
@@ -431,17 +463,61 @@ const ALERT_BADGE_MAP = {
 		const todoList = document.getElementById('todo-list') as HTMLUListElement | null;
 		const todoEmpty = document.getElementById('todo-empty') as HTMLDivElement | null;
 		const todoCounter = document.getElementById('todo-counter') as HTMLSpanElement | null;
+		const todoTodayCount = document.getElementById('todo-today-count') as HTMLSpanElement | null;
+		const todoFilterTodayBtn = document.getElementById('todo-filter-today') as HTMLButtonElement | null;
+		const todayIso = (window as unknown as { __CRM_TODAY_ISO__: string }).__CRM_TODAY_ISO__ ?? new Date().toISOString().slice(0, 10);
+
+		let showOnlyToday = false;
+
+		function applyTodoFilter(): void {
+			if (!todoList || !todoEmpty) return;
+			let visibleCount = 0;
+			todoList.querySelectorAll<HTMLLIElement>('li[data-todo-id]').forEach((li) => {
+				const due = li.dataset.due ?? '';
+				const done = li.dataset.done === '1';
+				const matchToday = !showOnlyToday || (!done && due !== '' && due <= todayIso);
+				li.classList.toggle('hidden', !matchToday);
+				if (matchToday) visibleCount += 1;
+			});
+			todoEmpty.classList.toggle('hidden', visibleCount > 0);
+		}
 
 		function refreshTodoCounter(): void {
-			if (!todoList || !todoCounter || !todoEmpty) return;
+			if (!todoList || !todoCounter) return;
 			const items = todoList.querySelectorAll<HTMLLIElement>('li[data-todo-id]');
 			let active = 0;
+			let todayActive = 0;
 			items.forEach((li) => {
-				if (li.dataset.done !== '1') active += 1;
+				const done = li.dataset.done === '1';
+				const due = li.dataset.due ?? '';
+				if (!done) {
+					active += 1;
+					if (due !== '' && due <= todayIso) todayActive += 1;
+				}
 			});
 			todoCounter.textContent = `${active} активних`;
-			todoEmpty.classList.toggle('hidden', items.length > 0);
+			if (todoTodayCount) todoTodayCount.textContent = String(todayActive);
+			applyTodoFilter();
 		}
+
+		todoFilterTodayBtn?.addEventListener('click', () => {
+			showOnlyToday = !showOnlyToday;
+			todoFilterTodayBtn.className = showOnlyToday
+				? 'cursor-pointer rounded border border-zinc-900 bg-zinc-900 px-2 py-0.5 text-xs font-medium text-white transition'
+				: 'cursor-pointer rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100';
+			applyTodoFilter();
+		});
+
+		todoForm?.addEventListener('click', (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLElement)) return;
+			const btn = target.closest<HTMLButtonElement>('[data-quick-todo]');
+			if (!btn || !todoTitleInput) return;
+			const tpl = btn.dataset.quickTodo ?? '';
+			if (todoDueInput) todoDueInput.value = todayIso;
+			todoTitleInput.value = `${tpl}: `;
+			todoTitleInput.focus();
+		});
 
 		function escapeHtml(text: string): string {
 			const div = document.createElement('div');
@@ -453,6 +529,7 @@ const ALERT_BADGE_MAP = {
 			const li = document.createElement('li');
 			li.dataset.todoId = String(todo.id);
 			li.dataset.done = String(todo.done);
+			li.dataset.due = todo.due_date;
 			li.className = 'group flex items-start justify-between gap-2 py-2';
 
 			const bizBadge =
@@ -509,7 +586,7 @@ const ALERT_BADGE_MAP = {
 			const created = (await res.json()) as TodoResponseItem;
 			todoList?.prepend(buildTodoItem(created));
 			todoTitleInput.value = '';
-			if (todoDueInput) todoDueInput.value = '';
+			if (todoDueInput) todoDueInput.value = todayIso;
 			if (todoPrioritySelect) todoPrioritySelect.value = 'normal';
 			refreshTodoCounter();
 		});
