@@ -112,6 +112,15 @@ export interface DashboardAlert {
 	date: string;
 }
 
+export interface CalendarEvent {
+	kind: 'call' | 'todo' | 'mrr' | 'domain';
+	date: string;
+	title: string;
+	businessId: number | null;
+	businessName: string | null;
+	done?: boolean;
+}
+
 export interface DashboardSummary {
 	totalBusinesses: number;
 	dueTodayCount: number;
@@ -1014,4 +1023,97 @@ export async function deleteCallScript(id: number): Promise<boolean> {
 	const db = await ensureSchema();
 	const res = await db.prepare('DELETE FROM call_scripts WHERE id = ?').bind(id).run();
 	return (res.meta.changes ?? 0) > 0;
+}
+
+export async function listCalendarEvents(yearMonth: string): Promise<CalendarEvent[]> {
+	const db = await ensureSchema();
+	const prefix = `${yearMonth}-%`;
+
+	const [bizRes, todoRes] = await Promise.all([
+		db
+			.prepare(
+				`SELECT id, name, next_step, next_call_at, mrr_status, mrr_amount, currency, mrr_next_date, domain_renew_at
+				FROM businesses
+				WHERE next_call_at LIKE ?
+					OR (mrr_status = 'active' AND mrr_next_date LIKE ?)
+					OR domain_renew_at LIKE ?
+				LIMIT 300`,
+			)
+			.bind(prefix, prefix, prefix)
+			.all<{
+				id: number;
+				name: string;
+				next_step: string;
+				next_call_at: string;
+				mrr_status: string;
+				mrr_amount: number;
+				currency: string;
+				mrr_next_date: string;
+				domain_renew_at: string;
+			}>(),
+		db
+			.prepare(
+				`SELECT t.id, t.business_id, b.name AS business_name, t.title, t.due_date, t.done
+				FROM todos t
+				LEFT JOIN businesses b ON b.id = t.business_id
+				WHERE t.due_date LIKE ?
+				ORDER BY t.done ASC, t.id DESC
+				LIMIT 300`,
+			)
+			.bind(prefix)
+			.all<{
+				id: number;
+				business_id: number | null;
+				business_name: string | null;
+				title: string;
+				due_date: string;
+				done: number;
+			}>(),
+	]);
+
+	const events: CalendarEvent[] = [];
+
+	for (const biz of bizRes.results) {
+		if (biz.next_call_at.startsWith(yearMonth)) {
+			events.push({
+				kind: 'call',
+				date: biz.next_call_at,
+				title: biz.next_step ? `${biz.name}: ${biz.next_step}` : `Контакт: ${biz.name}`,
+				businessId: biz.id,
+				businessName: biz.name,
+			});
+		}
+		if (biz.mrr_status === 'active' && biz.mrr_next_date.startsWith(yearMonth)) {
+			const sym = biz.currency === 'UAH' ? '₴' : '$';
+			events.push({
+				kind: 'mrr',
+				date: biz.mrr_next_date,
+				title: `MRR ${sym}${biz.mrr_amount}: ${biz.name}`,
+				businessId: biz.id,
+				businessName: biz.name,
+			});
+		}
+		if (biz.domain_renew_at.startsWith(yearMonth)) {
+			events.push({
+				kind: 'domain',
+				date: biz.domain_renew_at,
+				title: `Домен: ${biz.name}`,
+				businessId: biz.id,
+				businessName: biz.name,
+			});
+		}
+	}
+
+	for (const todo of todoRes.results) {
+		events.push({
+			kind: 'todo',
+			date: todo.due_date,
+			title: todo.business_name ? `${todo.business_name}: ${todo.title}` : todo.title,
+			businessId: todo.business_id,
+			businessName: todo.business_name,
+			done: Boolean(todo.done),
+		});
+	}
+
+	return events;
 }

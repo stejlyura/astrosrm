@@ -3,7 +3,7 @@ import '../styles/global.css';
 
 export interface Props {
 	title: string;
-	activeNav?: 'dashboard' | 'businesses' | 'script';
+	activeNav?: 'dashboard' | 'businesses' | 'calendar' | 'script';
 }
 
 const { title, activeNav = 'dashboard' } = Astro.props;
@@ -26,6 +26,12 @@ const navItems = [
 		href: '/businesses?dueToday=1',
 		label: 'Дзвінки на сьогодні',
 		desc: 'Черга фоллоу-апів',
+	},
+	{
+		key: 'calendar',
+		href: '/calendar',
+		label: 'Календар',
+		desc: 'Дзвінки, TODO, MRR, домени',
 	},
 	{
 		key: 'script',
