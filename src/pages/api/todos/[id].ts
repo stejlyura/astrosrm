@@ -7,7 +7,7 @@ export const prerender = false;
 
 export const PATCH: APIRoute = async ({ params, request }) => {
 	const id = parsePositiveId(params.id);
-	if (!id) return jsonError('Некорректный ID');
+	if (!id) return jsonError('Некоректний ID');
 
 	const data = await readJsonBody(request);
 	if (!data) return jsonError('Invalid JSON body');
@@ -19,15 +19,15 @@ export const PATCH: APIRoute = async ({ params, request }) => {
 		priority: isTodoPriority(data.priority) ? data.priority : undefined,
 	});
 
-	if (!updated) return jsonError('Задача не найдена', 404);
+	if (!updated) return jsonError('Завдання не знайдено', 404);
 	return Response.json(updated);
 };
 
 export const DELETE: APIRoute = async ({ params }) => {
 	const id = parsePositiveId(params.id);
-	if (!id) return jsonError('Некорректный ID');
+	if (!id) return jsonError('Некоректний ID');
 
 	const deleted = await deleteTodo(id);
-	if (!deleted) return jsonError('Задача не найдена', 404);
+	if (!deleted) return jsonError('Завдання не знайдено', 404);
 	return Response.json({ ok: true });
 };

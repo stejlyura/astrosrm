@@ -26,7 +26,7 @@ function getFillColor(total: number): string {
 		viewBox={ukraineMap.viewBox}
 		class="h-auto w-full max-h-[400px]"
 		role="img"
-		aria-label="Карта Украины по областям"
+		aria-label="Мапа України по областях"
 	>
 		{ukraineMap.locations.map((loc) => {
 			const stat = statsMap.get(loc.id);
@@ -64,7 +64,7 @@ function getFillColor(total: number): string {
 	</div>
 
 	<div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
-		<span>Клик по области — сводка и фильтр</span>
+		<span>Клік по області — зведення та фільтр</span>
 		<div class="flex items-center gap-1.5">
 			<span>0</span>
 			<span class="inline-block h-2.5 w-4 rounded-xs border border-zinc-200 bg-zinc-100"></span>
@@ -96,7 +96,7 @@ function getFillColor(total: number): string {
 			const amount = Number(target.dataset.amount ?? 0);
 
 			tooltipName.textContent = name;
-			tooltipMeta.textContent = `Бизнесов: ${total} · Клиентов: ${won} · ${amount.toLocaleString('ru-RU')} ₴`;
+			tooltipMeta.textContent = `Бізнесів: ${total} · Клієнтів: ${won} · ${amount.toLocaleString('uk-UA')} ₴`;
 			tooltip.style.left = `${event.clientX + 12}px`;
 			tooltip.style.top = `${event.clientY + 12}px`;
 			tooltip.classList.remove('hidden');

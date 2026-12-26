@@ -26,11 +26,11 @@ try {
 		dueToday: initialDueToday,
 	});
 } catch (err) {
-	dbError = err instanceof Error ? err.message : 'Ошибка чтения D1';
+	dbError = err instanceof Error ? err.message : 'Помилка читання D1';
 }
 ---
 
-<AppLayout title="Таблица бизнесов" activeNav="businesses">
+<AppLayout title="Таблиця бізнесів" activeNav="businesses">
 	<div slot="header-actions" class="flex items-center gap-2">
 		<button
 			id="export-csv-btn"
@@ -49,7 +49,7 @@ try {
 
 	{dbError && (
 		<div class="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-			Ошибка D1: {dbError}
+			Помилка D1: {dbError}
 		</div>
 	)}
 
@@ -60,7 +60,7 @@ try {
 				id="filter-q"
 				type="search"
 				value={initialQuery}
-				placeholder="Поиск: компания, город, адрес, тел, ниша..."
+				placeholder="Пошук: компанія, місто, адреса, тел, ніша..."
 				class="h-9 w-64 rounded-md border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:outline-none sm:w-72"
 			/>
 
@@ -68,7 +68,7 @@ try {
 				id="filter-region"
 				class="h-9 rounded-md border border-zinc-300 bg-white px-2.5 text-sm text-zinc-800 focus:border-zinc-500 focus:outline-none"
 			>
-				<option value="">Все области</option>
+				<option value="">Усі області</option>
 				{UKRAINE_REGIONS.map((reg) => (
 					<option value={reg.id} selected={initialRegion === reg.id}>
 						{reg.name}
@@ -80,7 +80,7 @@ try {
 				id="filter-status"
 				class="h-9 rounded-md border border-zinc-300 bg-white px-2.5 text-sm text-zinc-800 focus:border-zinc-500 focus:outline-none"
 			>
-				<option value="">Все статусы</option>
+				<option value="">Усі статуси</option>
 				{BUSINESS_STATUSES.map((status) => (
 					<option value={status} selected={initialStatus === status}>
 						{BUSINESS_STATUS_LABELS[status]}
@@ -95,13 +95,13 @@ try {
 					checked={initialDueToday}
 					class="h-3.5 w-3.5 rounded border-zinc-300 accent-zinc-900"
 				/>
-				<span>На сегодня</span>
+				<span>На сьогодні</span>
 			</label>
 		</div>
 
 		<div class="flex items-center gap-4 text-xs text-zinc-500">
-			<span>Компаний: <strong id="total-count" class="font-semibold tabular-nums text-zinc-900">{businesses.length}</strong></span>
-			<span>Сумма: <strong id="total-amount" class="font-semibold tabular-nums text-zinc-900">0</strong> ₴</span>
+			<span>Компаній: <strong id="total-count" class="font-semibold tabular-nums text-zinc-900">{businesses.length}</strong></span>
+			<span>Сума: <strong id="total-amount" class="font-semibold tabular-nums text-zinc-900">0</strong> ₴</span>
 			<span class="hidden text-zinc-400 xl:inline">Shift + колесо для прокрутки</span>
 		</div>
 	</section>
@@ -112,20 +112,20 @@ try {
 			<thead>
 				<tr class="border-b border-zinc-200 bg-zinc-50/90 text-xs font-medium text-zinc-500">
 					<th class="sticky left-0 z-20 w-[220px] border-r border-zinc-200 bg-zinc-50 px-3 py-2.5">
-						Компания (открыть)
+						Компанія (відкрити)
 					</th>
 					<th class="w-[165px] px-2.5 py-2.5">Область</th>
-					<th class="w-[130px] px-2.5 py-2.5">Город</th>
-					<th class="w-[180px] px-2.5 py-2.5">Адрес (сокр.)</th>
+					<th class="w-[130px] px-2.5 py-2.5">Місто</th>
+					<th class="w-[180px] px-2.5 py-2.5">Адреса (скороч.)</th>
 					<th class="w-[135px] px-2.5 py-2.5">Сфера</th>
 					<th class="w-[160px] px-2.5 py-2.5">Телефон</th>
 					<th class="w-[135px] px-2.5 py-2.5">Контакт</th>
 					<th class="w-[140px] px-2.5 py-2.5">Статус</th>
-					<th class="w-[130px] px-2.5 py-2.5">След. звонок</th>
-					<th class="w-[100px] px-2.5 py-2.5 text-right">Сумма ₴</th>
-					<th class="w-[65px] px-2 py-2.5 text-center">Звон.</th>
-					<th class="w-[210px] px-2.5 py-2.5">Заметка (сокр.)</th>
-					<th class="w-[95px] px-2.5 py-2.5">Обновлено</th>
+					<th class="w-[130px] px-2.5 py-2.5">Наст. дзвінок</th>
+					<th class="w-[100px] px-2.5 py-2.5 text-right">Сума ₴</th>
+					<th class="w-[65px] px-2 py-2.5 text-center">Дзв.</th>
+					<th class="w-[210px] px-2.5 py-2.5">Нотатка (скороч.)</th>
+					<th class="w-[95px] px-2.5 py-2.5">Оновлено</th>
 					<th class="w-[44px] px-2 py-2.5"></th>
 				</tr>
 
@@ -135,7 +135,7 @@ try {
 						<input
 							id="new-name"
 							type="text"
-							placeholder="+ Название компании *"
+							placeholder="+ Назва компанії *"
 							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm font-medium focus:border-zinc-500 focus:outline-none"
 						/>
 					</td>
@@ -156,7 +156,7 @@ try {
 						<input
 							id="new-city"
 							type="text"
-							placeholder="Город"
+							placeholder="Місто"
 							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm focus:border-zinc-500 focus:outline-none"
 						/>
 					</td>
@@ -164,7 +164,7 @@ try {
 						<input
 							id="new-address"
 							type="text"
-							placeholder="Улица, дом"
+							placeholder="Вулиця, будинок"
 							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm focus:border-zinc-500 focus:outline-none"
 						/>
 					</td>
@@ -172,7 +172,7 @@ try {
 						<input
 							id="new-category"
 							type="text"
-							placeholder="Ниша"
+							placeholder="Ніша"
 							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm focus:border-zinc-500 focus:outline-none"
 						/>
 					</td>
@@ -188,7 +188,7 @@ try {
 						<input
 							id="new-contact"
 							type="text"
-							placeholder="ЛПР / имя"
+							placeholder="ОПР / імʼя"
 							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm focus:border-zinc-500 focus:outline-none"
 						/>
 					</td>
@@ -222,7 +222,7 @@ try {
 						<input
 							id="new-note"
 							type="text"
-							placeholder="Заметка..."
+							placeholder="Нотатка..."
 							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm focus:border-zinc-500 focus:outline-none"
 						/>
 					</td>
@@ -232,7 +232,7 @@ try {
 							type="button"
 							class="h-8 w-full cursor-pointer rounded bg-zinc-900 px-3 text-xs font-medium text-white transition hover:bg-zinc-700"
 						>
-							+ Добавить
+							+ Додати
 						</button>
 					</td>
 				</tr>
@@ -245,7 +245,7 @@ try {
 							<a
 								href={`/businesses/${biz.id}`}
 								class="flex items-center justify-between gap-1.5 font-medium text-zinc-900 hover:text-emerald-700"
-								title={`Открыть карточку: ${biz.name}`}
+								title={`Відкрити картку: ${biz.name}`}
 							>
 								<span class="truncate">{biz.name}</span>
 								<span class="shrink-0 text-xs text-zinc-400 group-hover:text-emerald-700">→</span>
@@ -305,7 +305,7 @@ try {
 								{biz.phone && (
 									<a
 										href={`tel:${biz.phone}`}
-										title={`Позвонить ${biz.phone}`}
+										title={`Зателефонувати ${biz.phone}`}
 										class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs text-emerald-700 hover:bg-emerald-50"
 									>
 										☎
@@ -376,7 +376,7 @@ try {
 							<button
 								type="button"
 								data-delete
-								title="Удалить бизнес"
+								title="Видалити бізнес"
 								class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-zinc-400 opacity-50 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100"
 							>
 								×
@@ -394,7 +394,7 @@ try {
 				{ hidden: businesses.length > 0 },
 			]}
 		>
-			Ничего не найдено — добавьте первый бизнес в строке выше
+			Нічого не знайдено — додайте перший бізнес у рядку вище
 		</div>
 	</div>
 
@@ -472,7 +472,7 @@ try {
 				const amountInput = row.querySelector<HTMLInputElement>('input[data-field="amount"]');
 				sum += Number(amountInput?.value ?? 0) || 0;
 			});
-			totalAmountEl.textContent = sum.toLocaleString('ru-RU');
+			totalAmountEl.textContent = sum.toLocaleString('uk-UA');
 			emptyState.classList.toggle('hidden', rows.length > 0);
 		}
 
@@ -517,7 +517,7 @@ try {
 				<td class="px-1.5 py-1">
 					<div class="flex items-center gap-1">
 						<input data-field="phone" type="text" class="h-8 min-w-0 flex-1 rounded border border-transparent bg-transparent px-1.5 text-xs tabular-nums text-zinc-800 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none" />
-						${biz.phone ? `<a href="tel:${biz.phone}" title="Позвонить" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs text-emerald-700 hover:bg-emerald-50">☎</a>` : ''}
+						${biz.phone ? `<a href="tel:${biz.phone}" title="Зателефонувати" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs text-emerald-700 hover:bg-emerald-50">☎</a>` : ''}
 					</div>
 				</td>
 				<td class="px-1.5 py-1">
@@ -540,7 +540,7 @@ try {
 				</td>
 				<td class="px-2.5 py-1 text-xs tabular-nums text-zinc-400" data-updated></td>
 				<td class="px-1.5 py-1 text-center">
-					<button type="button" data-delete title="Удалить бизнес" class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-zinc-400 opacity-50 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100">×</button>
+					<button type="button" data-delete title="Видалити бізнес" class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-zinc-400 opacity-50 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100">×</button>
 				</td>
 			`;
 
@@ -578,7 +578,7 @@ try {
 
 			const res = await fetch(`/api/businesses?${params.toString()}`);
 			if (!res.ok) {
-				setSaveStatus('Ошибка загрузки', true);
+				setSaveStatus('Помилка завантаження', true);
 				return;
 			}
 			const list = (await res.json()) as BusinessDto[];
@@ -590,7 +590,7 @@ try {
 			const name = newName.value.trim();
 			if (!name) {
 				newName.focus();
-				setSaveStatus('Введите название компании', true);
+				setSaveStatus('Введіть назву компанії', true);
 				return;
 			}
 
@@ -615,7 +615,7 @@ try {
 				});
 
 				if (!res.ok) {
-					setSaveStatus('Ошибка добавления', true);
+					setSaveStatus('Помилка додавання', true);
 					return;
 				}
 
@@ -633,7 +633,7 @@ try {
 				newNote.value = '';
 				newName.focus();
 				updateSummary();
-				setSaveStatus('Добавлено');
+				setSaveStatus('Додано');
 			} finally {
 				addBtn.disabled = false;
 			}
@@ -668,7 +668,7 @@ try {
 				target.className = `h-8 w-full cursor-pointer rounded border px-1.5 text-xs font-medium focus:outline-none ${badge}`;
 			}
 
-			setSaveStatus('Сохранение...');
+			setSaveStatus('Збереження...');
 			const res = await fetch(`/api/businesses/${row.dataset.id}`, {
 				method: 'PATCH',
 				headers: { 'Content-Type': 'application/json' },
@@ -676,7 +676,7 @@ try {
 			});
 
 			if (!res.ok) {
-				setSaveStatus('Ошибка сохранения', true);
+				setSaveStatus('Помилка збереження', true);
 				return;
 			}
 
@@ -685,7 +685,7 @@ try {
 			if (dateEl) dateEl.textContent = updated.updated_at.slice(0, 10);
 			if (field === 'amount') updateSummary();
 			if (field === 'address' || field === 'note') target.title = String(value);
-			setSaveStatus('Сохранено');
+			setSaveStatus('Збережено');
 		});
 
 		tbody.addEventListener('keydown', (event) => {
@@ -704,12 +704,12 @@ try {
 
 			const res = await fetch(`/api/businesses/${row.dataset.id}`, { method: 'DELETE' });
 			if (!res.ok) {
-				setSaveStatus('Ошибка удаления', true);
+				setSaveStatus('Помилка видалення', true);
 				return;
 			}
 			row.remove();
 			updateSummary();
-			setSaveStatus('Удалено');
+			setSaveStatus('Видалено');
 		});
 
 		filterQ.addEventListener('input', () => {
@@ -731,18 +731,18 @@ try {
 
 			const headers = [
 				'ID',
-				'Компания',
+				'Компанія',
 				'Область',
-				'Город',
-				'Адрес',
+				'Місто',
+				'Адреса',
 				'Сфера',
 				'Телефон',
 				'Контакт',
 				'Статус',
-				'След. звонок',
-				'Сумма',
-				'Звонков',
-				'Заметка',
+				'Наст. дзвінок',
+				'Сума',
+				'Дзвінків',
+				'Нотатка',
 			];
 			const csvEscape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 			const lines = [

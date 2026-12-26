@@ -25,7 +25,7 @@ if (!id) {
 
 const business = await getBusinessById(id);
 if (!business) {
-	return new Response('Бизнес не найден', { status: 404 });
+	return new Response('Бізнес не знайдено', { status: 404 });
 }
 
 const [callLogs, todos, script] = await Promise.all([
@@ -50,7 +50,7 @@ const [callLogs, todos, script] = await Promise.all([
 			href="/businesses"
 			class="inline-flex h-8 items-center rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100"
 		>
-			← К таблице
+			← До таблиці
 		</a>
 	</div>
 
@@ -76,23 +76,23 @@ const [callLogs, todos, script] = await Promise.all([
 					business.address,
 				]
 					.filter(Boolean)
-					.join(' · ') || 'Заполните адрес и сферу бизнеса ниже'}
+					.join(' · ') || 'Заповніть адресу та сферу бізнесу нижче'}
 			</p>
 		</div>
 
 		<div class="flex items-center gap-4 text-xs text-zinc-500">
 			<div>
-				Звонков: <strong id="header-calls-count" class="font-semibold tabular-nums text-zinc-900">{business.calls_count}</strong>
+				Дзвінків: <strong id="header-calls-count" class="font-semibold tabular-nums text-zinc-900">{business.calls_count}</strong>
 			</div>
 			<div>
-				Обновлено: <span id="header-updated-at" class="tabular-nums text-zinc-700">{business.updated_at.slice(0, 16)}</span>
+				Оновлено: <span id="header-updated-at" class="tabular-nums text-zinc-700">{business.updated_at.slice(0, 16)}</span>
 			</div>
 			<button
 				id="delete-business-btn"
 				type="button"
 				class="cursor-pointer rounded border border-zinc-200 px-2.5 py-1 text-xs text-rose-600 transition hover:border-rose-200 hover:bg-rose-50"
 			>
-				Удалить
+				Видалити
 			</button>
 		</div>
 	</section>
@@ -103,18 +103,18 @@ const [callLogs, todos, script] = await Promise.all([
 			<!-- Editable full profile -->
 			<form id="business-form" class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
 				<div class="mb-3 flex items-center justify-between">
-					<h2 class="text-sm font-semibold text-zinc-900">Данные бизнеса</h2>
+					<h2 class="text-sm font-semibold text-zinc-900">Дані бізнесу</h2>
 					<button
 						type="submit"
 						class="h-8 cursor-pointer rounded-md bg-zinc-900 px-3 text-xs font-medium text-white transition hover:bg-zinc-700"
 					>
-						Сохранить
+						Зберегти
 					</button>
 				</div>
 
 				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 					<div>
-						<label class="mb-1 block text-xs font-medium text-zinc-500">Название компании *</label>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Назва компанії *</label>
 						<input
 							name="name"
 							type="text"
@@ -125,12 +125,12 @@ const [callLogs, todos, script] = await Promise.all([
 					</div>
 
 					<div>
-						<label class="mb-1 block text-xs font-medium text-zinc-500">Сфера / ниша</label>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Сфера / ніша</label>
 						<input
 							name="category"
 							type="text"
 							value={business.category}
-							placeholder="Стоматология, кафе, СТО..."
+							placeholder="Стоматологія, кавʼярня, СТО..."
 							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
 						/>
 					</div>
@@ -141,7 +141,7 @@ const [callLogs, todos, script] = await Promise.all([
 							name="region"
 							class="h-9 w-full rounded-md border border-zinc-300 bg-white px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
 						>
-							<option value="">— Не выбрана —</option>
+							<option value="">— Не обрана —</option>
 							{UKRAINE_REGIONS.map((reg) => (
 								<option value={reg.id} selected={business.region === reg.id}>
 									{reg.name}
@@ -151,7 +151,7 @@ const [callLogs, todos, script] = await Promise.all([
 					</div>
 
 					<div>
-						<label class="mb-1 block text-xs font-medium text-zinc-500">Город</label>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Місто</label>
 						<input
 							name="city"
 							type="text"
@@ -161,12 +161,12 @@ const [callLogs, todos, script] = await Promise.all([
 					</div>
 
 					<div class="sm:col-span-2">
-						<label class="mb-1 block text-xs font-medium text-zinc-500">Полный адрес</label>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Повна адреса</label>
 						<input
 							name="address"
 							type="text"
 							value={business.address}
-							placeholder="Улица, дом, офис, ориентир..."
+							placeholder="Вулиця, будинок, офіс, орієнтир..."
 							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
 						/>
 					</div>
@@ -183,12 +183,12 @@ const [callLogs, todos, script] = await Promise.all([
 					</div>
 
 					<div>
-						<label class="mb-1 block text-xs font-medium text-zinc-500">Контактное лицо (ЛПР)</label>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Контактна особа (ОПР)</label>
 						<input
 							name="contact_person"
 							type="text"
 							value={business.contact_person}
-							placeholder="Имя, должность"
+							placeholder="Імʼя, посада"
 							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
 						/>
 					</div>
@@ -231,7 +231,7 @@ const [callLogs, todos, script] = await Promise.all([
 					</div>
 
 					<div>
-						<label class="mb-1 block text-xs font-medium text-zinc-500">Потенциальный чек (₴)</label>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Потенційний чек (₴)</label>
 						<input
 							name="amount"
 							type="number"
@@ -241,7 +241,7 @@ const [callLogs, todos, script] = await Promise.all([
 					</div>
 
 					<div>
-						<label class="mb-1 block text-xs font-medium text-zinc-500">Дата следующего звонка</label>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Дата наступного дзвінка</label>
 						<input
 							name="next_call_at"
 							type="date"
@@ -251,7 +251,7 @@ const [callLogs, todos, script] = await Promise.all([
 					</div>
 
 					<div class="sm:col-span-2">
-						<label class="mb-1 block text-xs font-medium text-zinc-500">Общая заметка / детали</label>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Загальна нотатка / деталі</label>
 						<textarea
 							name="note"
 							rows="3"
@@ -263,49 +263,49 @@ const [callLogs, todos, script] = await Promise.all([
 
 			<!-- Quick call outcome logger + history -->
 			<section class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
-				<h2 class="mb-3 text-sm font-semibold text-zinc-900">Зафиксировать звонок</h2>
+				<h2 class="mb-3 text-sm font-semibold text-zinc-900">Зафіксувати дзвінок</h2>
 
 				<div class="space-y-2.5 rounded-md border border-zinc-200 bg-zinc-50/70 p-3">
 					<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
 						<input
 							id="call-summary"
 							type="text"
-							placeholder="Итог разговора: договорились о созвоне, просили КП..."
+							placeholder="Підсумок розмови: домовились про дзвінок, просили КП..."
 							class="h-9 rounded-md border border-zinc-300 bg-white px-2.5 text-sm focus:border-zinc-500 focus:outline-none sm:col-span-2"
 						/>
 						<input
 							id="call-next-date"
 							type="date"
 							value={business.next_call_at}
-							title="Дата следующего звонка"
+							title="Дата наступного дзвінка"
 							class="h-9 rounded-md border border-zinc-300 bg-white px-2 text-xs tabular-nums focus:border-zinc-500 focus:outline-none"
 						/>
 					</div>
 
 					<div id="call-outcome-buttons" class="flex flex-wrap gap-1.5">
 						<button type="button" data-outcome="no_answer" class="cursor-pointer rounded border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100">
-							Не дозвонился
+							Не додзвонився
 						</button>
 						<button type="button" data-outcome="callback" class="cursor-pointer rounded border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100">
-							Перезвонить
+							Передзвонити
 						</button>
 						<button type="button" data-outcome="interested" class="cursor-pointer rounded border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-800 hover:bg-indigo-100">
-							Есть интерес
+							Є цікавість
 						</button>
 						<button type="button" data-outcome="proposal" class="cursor-pointer rounded border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-800 hover:bg-violet-100">
-							Отправил КП
+							Надіслав КП
 						</button>
 						<button type="button" data-outcome="won" class="cursor-pointer rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100">
-							Стал клиентом
+							Став клієнтом
 						</button>
 						<button type="button" data-outcome="lost" class="cursor-pointer rounded border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-800 hover:bg-rose-100">
-							Отказ
+							Відмова
 						</button>
 					</div>
 				</div>
 
 				<h3 class="mt-4 mb-2 text-xs font-medium uppercase tracking-wide text-zinc-400">
-					История звонков
+					Історія дзвінків
 				</h3>
 
 				<ul id="call-logs-list" class="divide-y divide-zinc-100 text-sm">
@@ -315,7 +315,7 @@ const [callLogs, todos, script] = await Promise.all([
 								<span class="mr-2 inline-block rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700">
 									{CALL_OUTCOME_LABELS[log.outcome]}
 								</span>
-								<span class="text-zinc-700">{log.summary || 'Без комментария'}</span>
+								<span class="text-zinc-700">{log.summary || 'Без коментаря'}</span>
 							</div>
 							<span class="shrink-0 text-xs tabular-nums text-zinc-400">
 								{log.created_at.slice(0, 16)}
@@ -324,7 +324,7 @@ const [callLogs, todos, script] = await Promise.all([
 					))}
 				</ul>
 				<div id="call-logs-empty" class:list={['py-4 text-xs text-zinc-400', { hidden: callLogs.length > 0 }]}>
-					Звонков пока не зафиксировано
+					Дзвінків поки що не зафіксовано
 				</div>
 			</section>
 		</div>
@@ -332,14 +332,14 @@ const [callLogs, todos, script] = await Promise.all([
 		<!-- Right column: Business TODOs + Collapsible Call Script -->
 		<div class="space-y-5 lg:col-span-5">
 			<section class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
-				<h2 class="mb-3 text-sm font-semibold text-zinc-900">TODO по этому бизнесу</h2>
+				<h2 class="mb-3 text-sm font-semibold text-zinc-900">TODO по цьому бізнесу</h2>
 
 				<form id="biz-todo-form" class="mb-3 space-y-2 rounded-md border border-zinc-200 bg-zinc-50/70 p-2.5">
 					<div class="flex gap-2">
 						<input
 							id="biz-todo-title"
 							type="text"
-							placeholder="Новая задача по клиенту..."
+							placeholder="Нове завдання по клієнту..."
 							class="h-8 flex-1 rounded border border-zinc-300 bg-white px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
 						/>
 						<button
@@ -389,7 +389,7 @@ const [callLogs, todos, script] = await Promise.all([
 									{(todo.due_date || todo.priority === 'high') && (
 										<div class="mt-0.5 flex gap-1.5 text-[11px] text-zinc-400">
 											{todo.priority === 'high' && (
-												<span class="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-700">Важно</span>
+												<span class="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-700">Важливо</span>
 											)}
 											{todo.due_date && <span class="tabular-nums">до {todo.due_date}</span>}
 										</div>
@@ -407,7 +407,7 @@ const [callLogs, todos, script] = await Promise.all([
 					))}
 				</ul>
 				<div id="biz-todo-empty" class:list={['py-4 text-xs text-zinc-400', { hidden: todos.length > 0 }]}>
-					Задач по этому бизнесу пока нет
+					Завдань по цьому бізнесу поки немає
 				</div>
 			</section>
 
@@ -416,7 +416,7 @@ const [callLogs, todos, script] = await Promise.all([
 				<summary class="flex cursor-pointer items-center justify-between text-sm font-semibold text-zinc-900 select-none">
 					<span>{script.title}</span>
 					<a href="/script" class="text-xs font-normal text-zinc-400 hover:text-zinc-700">
-						Редактировать
+						Редагувати
 					</a>
 				</summary>
 				<pre class="mt-3 whitespace-pre-wrap font-sans text-xs leading-relaxed text-zinc-600">{script.content}</pre>
@@ -475,7 +475,7 @@ const [callLogs, todos, script] = await Promise.all([
 				note: String(formData.get('note') ?? ''),
 			};
 
-			setGlobalStatus('Сохранение...');
+			setGlobalStatus('Збереження...');
 			const res = await fetch(`/api/businesses/${businessId}`, {
 				method: 'PATCH',
 				headers: { 'Content-Type': 'application/json' },
@@ -483,7 +483,7 @@ const [callLogs, todos, script] = await Promise.all([
 			});
 
 			if (!res.ok) {
-				setGlobalStatus('Ошибка сохранения', true);
+				setGlobalStatus('Помилка збереження', true);
 				return;
 			}
 
@@ -497,13 +497,13 @@ const [callLogs, todos, script] = await Promise.all([
 			headerBadge.textContent = BUSINESS_STATUS_LABELS[updated.status];
 			headerBadge.className = `inline-block rounded border px-2 py-0.5 text-xs font-medium ${BUSINESS_STATUS_BADGES[updated.status]}`;
 			headerUpdated.textContent = updated.updated_at.slice(0, 16);
-			setGlobalStatus('Сохранено');
+			setGlobalStatus('Збережено');
 		});
 
 		// Delete business
 		const deleteBtn = document.getElementById('delete-business-btn');
 		deleteBtn?.addEventListener('click', async () => {
-			if (!window.confirm('Удалить этот бизнес, все его звонки и задачи?')) return;
+			if (!window.confirm('Видалити цей бізнес, усі його дзвінки та завдання?')) return;
 			const res = await fetch(`/api/businesses/${businessId}`, { method: 'DELETE' });
 			if (res.ok) {
 				window.location.href = '/businesses';
@@ -523,7 +523,7 @@ const [callLogs, todos, script] = await Promise.all([
 			const outcome = target.dataset.outcome as CallOutcome | undefined;
 			if (!outcome) return;
 
-			setGlobalStatus('Запись звонка...');
+			setGlobalStatus('Збереження дзвінка...');
 			const res = await fetch(`/api/businesses/${businessId}/calls`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
@@ -535,7 +535,7 @@ const [callLogs, todos, script] = await Promise.all([
 			});
 
 			if (!res.ok) {
-				setGlobalStatus('Ошибка записи звонка', true);
+				setGlobalStatus('Помилка запису дзвінка', true);
 				return;
 			}
 
@@ -559,7 +559,7 @@ const [callLogs, todos, script] = await Promise.all([
 
 			const text = document.createElement('span');
 			text.className = 'text-zinc-700';
-			text.textContent = result.call.summary || 'Без комментария';
+			text.textContent = result.call.summary || 'Без коментаря';
 
 			const left = document.createElement('div');
 			left.className = 'min-w-0';
@@ -586,7 +586,7 @@ const [callLogs, todos, script] = await Promise.all([
 			if (nextCallInput) nextCallInput.value = result.business.next_call_at;
 			if (noteTextarea && result.call.summary) noteTextarea.value = result.business.note;
 
-			setGlobalStatus('Звонок записан');
+			setGlobalStatus('Дзвінок зафіксовано');
 		});
 
 		// Business TODOs
@@ -634,7 +634,7 @@ const [callLogs, todos, script] = await Promise.all([
 					<div class="min-w-0 flex-1">
 						<div data-todo-text class="text-sm text-zinc-800"></div>
 						<div class="mt-0.5 flex gap-1.5 text-[11px] text-zinc-400">
-							${created.priority === 'high' ? '<span class="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-700">Важно</span>' : ''}
+							${created.priority === 'high' ? '<span class="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-700">Важливо</span>' : ''}
 							${created.due_date ? `<span class="tabular-nums">до ${created.due_date}</span>` : ''}
 						</div>
 					</div>

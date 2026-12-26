@@ -8,16 +8,16 @@ export const prerender = false;
 
 export const GET: APIRoute = async ({ params }) => {
 	const id = parsePositiveId(params.id);
-	if (!id) return jsonError('Некорректный ID');
+	if (!id) return jsonError('Некоректний ID');
 
 	const item = await getBusinessById(id);
-	if (!item) return jsonError('Бизнес не найден', 404);
+	if (!item) return jsonError('Бізнес не знайдено', 404);
 	return Response.json(item);
 };
 
 export const PATCH: APIRoute = async ({ params, request }) => {
 	const id = parsePositiveId(params.id);
-	if (!id) return jsonError('Некорректный ID');
+	if (!id) return jsonError('Некоректний ID');
 
 	const data = await readJsonBody(request);
 	if (!data) return jsonError('Invalid JSON body');
@@ -25,11 +25,11 @@ export const PATCH: APIRoute = async ({ params, request }) => {
 	const input: BusinessUpdateInput = {};
 
 	if (typeof data.name === 'string') {
-		if (!data.name.trim()) return jsonError('Название не может быть пустым');
+		if (!data.name.trim()) return jsonError('Назва не може бути порожньою');
 		input.name = data.name;
 	}
 	if (data.region !== undefined) {
-		if (!isValidRegion(data.region)) return jsonError('Некорректная область');
+		if (!isValidRegion(data.region)) return jsonError('Некоректна область');
 		input.region = data.region;
 	}
 	if (typeof data.city === 'string') input.city = data.city;
@@ -42,30 +42,30 @@ export const PATCH: APIRoute = async ({ params, request }) => {
 	if (typeof data.note === 'string') input.note = data.note;
 
 	if (data.status !== undefined) {
-		if (!isBusinessStatus(data.status)) return jsonError('Некорректный статус');
+		if (!isBusinessStatus(data.status)) return jsonError('Некоректний статус');
 		input.status = data.status;
 	}
 	if (data.amount !== undefined) {
 		const parsed = typeof data.amount === 'number' ? data.amount : Number(data.amount);
-		if (!Number.isFinite(parsed)) return jsonError('Некорректная сумма');
+		if (!Number.isFinite(parsed)) return jsonError('Некоректна сума');
 		input.amount = parsed;
 	}
 	if (data.calls_count !== undefined) {
 		const parsed = typeof data.calls_count === 'number' ? data.calls_count : Number(data.calls_count);
-		if (!Number.isFinite(parsed)) return jsonError('Некорректное число звонков');
+		if (!Number.isFinite(parsed)) return jsonError('Некоректна кількість дзвінків');
 		input.calls_count = parsed;
 	}
 
 	const updated = await updateBusiness(id, input);
-	if (!updated) return jsonError('Бизнес не найден', 404);
+	if (!updated) return jsonError('Бізнес не знайдено', 404);
 	return Response.json(updated);
 };
 
 export const DELETE: APIRoute = async ({ params }) => {
 	const id = parsePositiveId(params.id);
-	if (!id) return jsonError('Некорректный ID');
+	if (!id) return jsonError('Некоректний ID');
 
 	const deleted = await deleteBusiness(id);
-	if (!deleted) return jsonError('Бизнес не найден', 404);
+	if (!deleted) return jsonError('Бізнес не знайдено', 404);
 	return Response.json({ ok: true });
 };

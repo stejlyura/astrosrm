@@ -17,7 +17,7 @@ export const POST: APIRoute = async ({ request }) => {
 	if (!data) return jsonError('Invalid JSON body');
 
 	const title = typeof data.title === 'string' ? data.title.trim() : '';
-	if (!title) return jsonError('Текст задачи обязателен');
+	if (!title) return jsonError('Текст завдання обовʼязковий');
 
 	const rawBizId = data.business_id;
 	const businessId =

@@ -11,13 +11,13 @@ export const BUSINESS_STATUSES = [
 export type BusinessStatus = (typeof BUSINESS_STATUSES)[number];
 
 export const BUSINESS_STATUS_LABELS: Record<BusinessStatus, string> = {
-	new: 'Новый',
-	no_answer: 'Не дозвонился',
-	callback: 'Перезвонить',
-	interested: 'Интерес',
-	proposal: 'КП отправлено',
-	won: 'Клиент',
-	lost: 'Отказ',
+	new: 'Новий',
+	no_answer: 'Не додзвонився',
+	callback: 'Передзвонити',
+	interested: 'Цікавість',
+	proposal: 'КП надіслано',
+	won: 'Клієнт',
+	lost: 'Відмова',
 };
 
 export const BUSINESS_STATUS_BADGES: Record<BusinessStatus, string> = {
@@ -35,9 +35,9 @@ export const TODO_PRIORITIES = ['low', 'normal', 'high'] as const;
 export type TodoPriority = (typeof TODO_PRIORITIES)[number];
 
 export const TODO_PRIORITY_LABELS: Record<TodoPriority, string> = {
-	low: 'Низкий',
-	normal: 'Обычный',
-	high: 'Важно',
+	low: 'Низький',
+	normal: 'Звичайний',
+	high: 'Важливо',
 };
 
 export const CALL_OUTCOMES = [
@@ -53,13 +53,13 @@ export const CALL_OUTCOMES = [
 export type CallOutcome = (typeof CALL_OUTCOMES)[number];
 
 export const CALL_OUTCOME_LABELS: Record<CallOutcome, string> = {
-	no_answer: 'Не дозвонился',
-	callback: 'Перезвонить',
-	interested: 'Есть интерес',
-	proposal: 'Отправлено КП',
-	won: 'Стал клиентом',
-	lost: 'Отказ',
-	note: 'Заметка',
+	no_answer: 'Не додзвонився',
+	callback: 'Передзвонити',
+	interested: 'Є цікавість',
+	proposal: 'Надіслано КП',
+	won: 'Став клієнтом',
+	lost: 'Відмова',
+	note: 'Нотатка',
 };
 
 export function isBusinessStatus(value: unknown): value is BusinessStatus {

@@ -119,24 +119,24 @@ export interface BusinessUpdateInput {
 	note?: string;
 }
 
-const DEFAULT_SCRIPT_CONTENT = `1. ПРИВЕТСТВИЕ (5–10 сек)
-Добрый день, [Имя]! Меня зовут [Моё имя]. Звоню вам по поводу [название компании / города], удобно говорить пару минут?
+const DEFAULT_SCRIPT_CONTENT = `1. ПРИВІТАННЯ (5–10 сек)
+Добрий день, [Ім'я]! Мене звати [Моє ім'я]. Телефоную вам щодо [назва компанії / міста], чи зручно зараз поговорити кілька хвилин?
 
-2. ПРИЧИНА ЗВОНКА / ОФФЕР
-Посмотрел ваш бизнес в [город] — помогаем компаниям в сфере [ниша] получать больше заявок / автоматизировать работу с клиентами.
+2. ПРИЧИНА ДЗВІНКА / ОФЕР
+Переглянув ваш бізнес у [місто] — допомагаємо компаніям у сфері [ніша] отримувати більше заявок / систематизувати роботу з клієнтами.
 
-3. КВАЛИФИКАЦИЯ
-— Как сейчас приходят новые клиенты?
-— Кто отвечает за рекламу / сайт / обработку заявок?
-— Что сейчас важнее: больше обращений или порядок в текущей базе?
+3. КВАЛІФІКАЦІЯ
+— Як зараз приходять нові клієнти?
+— Хто відповідає за рекламу / сайт / обробку заявок?
+— Що зараз актуальніше: більше звернень чи порядок у поточній базі?
 
-4. ПРЕДЛОЖЕНИЕ СЛЕДУЮЩЕГО ШАГА
-Давайте сделаю короткий разбор / коммерческое предложение под ваш бизнес и отправлю в Telegram/Viber. На какой номер лучше скинуть?
+4. ПРОПОЗИЦІЯ НАСТУПНОГО КРОКУ
+Давайте зроблю короткий розбір / комерційну пропозицію під ваш бізнес і надішлю в Telegram або Viber. На який номер краще скинути?
 
-5. ОТРАБОТКА ВОЗРАЖЕНИЙ
-— «Дорого / нет бюджета»: Понимаю, поэтому начинаем с тестового мини-запуска с понятным результатом.
-— «Нам не нужно»: Хорошо, а если просто пришлю 2–3 примера по вашей нише без обязательств?
-— «Пришлите на почту»: Конечно, а чтобы письмо не потерялось, продублирую в мессенджер и перезвоню [день].`;
+5. РОБОТА ІЗ ЗАПЕРЕЧЕННЯМИ
+— «Дорого / немає бюджету»: Розумію, тому можемо почати з тестового міні-запуску зі зрозумілим результатом.
+— «Нам не потрібно»: Добре, а якщо просто надішлю 2–3 приклади у вашій ніші без жодних зобов'язань?
+— «Надішліть на пошту»: Звісно, а щоб лист не загубився, продублюю в месенджер і передзвоню [день].`;
 
 let schemaReady = false;
 
@@ -199,14 +199,14 @@ export async function ensureSchema(): Promise<D1Database> {
 		db.prepare(
 			`CREATE TABLE IF NOT EXISTS call_scripts (
 				id INTEGER PRIMARY KEY CHECK (id = 1),
-				title TEXT NOT NULL DEFAULT 'Скрипт холодного звонка',
+				title TEXT NOT NULL DEFAULT 'Скрипт холодного дзвінка',
 				content TEXT NOT NULL DEFAULT '',
 				updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 			)`,
 		),
 		db.prepare(
 			`INSERT OR IGNORE INTO call_scripts (id, title, content)
-			 VALUES (1, 'Скрипт холодного звонка', ?)`,
+			 VALUES (1, 'Скрипт холодного дзвінка', ?)`,
 		).bind(DEFAULT_SCRIPT_CONTENT),
 	]);
 
@@ -282,7 +282,7 @@ export async function getBusinessById(id: number): Promise<Business | null> {
 export async function createBusiness(input: BusinessCreateInput): Promise<Business> {
 	const db = await ensureSchema();
 	const name = input.name.trim();
-	if (!name) throw new Error('Название компании обязательно');
+	if (!name) throw new Error('Назва компанії обовʼязкова');
 
 	const region = isValidRegion(input.region) ? input.region : '';
 	const status: BusinessStatus = isBusinessStatus(input.status) ? input.status : 'new';
@@ -313,7 +313,7 @@ export async function createBusiness(input: BusinessCreateInput): Promise<Busine
 		)
 		.first<Business>();
 
-	if (!row) throw new Error('Не удалось создать бизнес');
+	if (!row) throw new Error('Не вдалося створити бізнес');
 	return row;
 }
 
@@ -340,21 +340,21 @@ export async function updateBusiness(id: number, input: BusinessUpdateInput): Pr
 
 		if (key === 'name') {
 			const trimmed = String(rawValue).trim();
-			if (!trimmed) throw new Error('Название не может быть пустым');
+			if (!trimmed) throw new Error('Назва не може бути порожньою');
 			sets.push('name = ?');
 			params.push(trimmed);
 			continue;
 		}
 
 		if (key === 'region') {
-			if (!isValidRegion(rawValue)) throw new Error('Некорректная область');
+			if (!isValidRegion(rawValue)) throw new Error('Некоректна область');
 			sets.push('region = ?');
 			params.push(rawValue);
 			continue;
 		}
 
 		if (key === 'status') {
-			if (!isBusinessStatus(rawValue)) throw new Error('Некорректный статус');
+			if (!isBusinessStatus(rawValue)) throw new Error('Некоректний статус');
 			sets.push('status = ?');
 			params.push(rawValue);
 			continue;
@@ -362,7 +362,7 @@ export async function updateBusiness(id: number, input: BusinessUpdateInput): Pr
 
 		if (key === 'amount') {
 			const num = Number(rawValue);
-			if (!Number.isFinite(num)) throw new Error('Некорректная сумма');
+			if (!Number.isFinite(num)) throw new Error('Некоректна сума');
 			sets.push('amount = ?');
 			params.push(Math.max(0, Math.round(num)));
 			continue;
@@ -370,7 +370,7 @@ export async function updateBusiness(id: number, input: BusinessUpdateInput): Pr
 
 		if (key === 'calls_count') {
 			const num = Number(rawValue);
-			if (!Number.isFinite(num)) throw new Error('Некорректное число звонков');
+			if (!Number.isFinite(num)) throw new Error('Некоректна кількість дзвінків');
 			sets.push('calls_count = ?');
 			params.push(Math.max(0, Math.round(num)));
 			continue;
@@ -436,7 +436,7 @@ export async function createTodo(input: {
 }): Promise<TodoItem> {
 	const db = await ensureSchema();
 	const title = input.title.trim();
-	if (!title) throw new Error('Текст задачи обязателен');
+	if (!title) throw new Error('Текст завдання обовʼязковий');
 
 	const priority: TodoPriority = isTodoPriority(input.priority) ? input.priority : 'normal';
 	const businessId = input.business_id && input.business_id > 0 ? input.business_id : null;
@@ -450,7 +450,7 @@ export async function createTodo(input: {
 		.bind(businessId, title, (input.due_date ?? '').trim(), priority)
 		.first<{ id: number }>();
 
-	if (!inserted) throw new Error('Не удалось создать задачу');
+	if (!inserted) throw new Error('Не вдалося створити завдання');
 
 	const full = await db
 		.prepare(
@@ -462,7 +462,7 @@ export async function createTodo(input: {
 		.bind(inserted.id)
 		.first<TodoItem>();
 
-	if (!full) throw new Error('Задача не найдена');
+	if (!full) throw new Error('Завдання не знайдено');
 	return full;
 }
 
@@ -480,7 +480,7 @@ export async function updateTodo(
 	}
 	if (input.title !== undefined) {
 		const trimmed = input.title.trim();
-		if (!trimmed) throw new Error('Текст задачи не может быть пустым');
+		if (!trimmed) throw new Error('Текст завдання не може бути порожнім');
 		sets.push('title = ?');
 		params.push(trimmed);
 	}
@@ -489,7 +489,7 @@ export async function updateTodo(
 		params.push(input.due_date.trim());
 	}
 	if (input.priority !== undefined) {
-		if (!isTodoPriority(input.priority)) throw new Error('Некорректный приоритет');
+		if (!isTodoPriority(input.priority)) throw new Error('Некоректний пріоритет');
 		sets.push('priority = ?');
 		params.push(input.priority);
 	}
@@ -537,7 +537,7 @@ export async function logCall(input: {
 	next_call_at?: string;
 }): Promise<{ call: CallLog; business: Business | null }> {
 	const db = await ensureSchema();
-	if (!isCallOutcome(input.outcome)) throw new Error('Некорректный исход звонка');
+	if (!isCallOutcome(input.outcome)) throw new Error('Некоректний результат дзвінка');
 
 	const summary = (input.summary ?? '').trim();
 	const isRealCall = input.outcome !== 'note';
@@ -551,7 +551,7 @@ export async function logCall(input: {
 		.bind(input.business_id, input.outcome, summary)
 		.first<CallLog>();
 
-	if (!call) throw new Error('Не удалось записать звонок');
+	if (!call) throw new Error('Не вдалося зберегти дзвінок');
 
 	const sets: string[] = ["updated_at = datetime('now')"];
 	const params: (string | number)[] = [];
@@ -665,7 +665,7 @@ export async function getCallScript(): Promise<CallScript> {
 
 	return {
 		id: 1,
-		title: 'Скрипт холодного звонка',
+		title: 'Скрипт холодного дзвінка',
 		content: DEFAULT_SCRIPT_CONTENT,
 		updated_at: new Date().toISOString(),
 	};
@@ -673,7 +673,7 @@ export async function getCallScript(): Promise<CallScript> {
 
 export async function saveCallScript(title: string, content: string): Promise<CallScript> {
 	const db = await ensureSchema();
-	const cleanTitle = title.trim() || 'Скрипт холодного звонка';
+	const cleanTitle = title.trim() || 'Скрипт холодного дзвінка';
 	const row = await db
 		.prepare(
 			`INSERT INTO call_scripts (id, title, content, updated_at)
@@ -687,6 +687,6 @@ export async function saveCallScript(title: string, content: string): Promise<Ca
 		.bind(cleanTitle, content)
 		.first<CallScript>();
 
-	if (!row) throw new Error('Не удалось сохранить скрипт');
+	if (!row) throw new Error('Не вдалося зберегти скрипт');
 	return row;
 }

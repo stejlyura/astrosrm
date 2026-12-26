@@ -7,25 +7,25 @@ export const prerender = false;
 const script = await getCallScript();
 ---
 
-<AppLayout title="Скрипт звонка" activeNav="script">
+<AppLayout title="Скрипт дзвінка" activeNav="script">
 	<a
 		slot="header-actions"
 		href="/businesses"
 		class="inline-flex h-8 items-center rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100"
 	>
-		К таблице →
+		До таблиці →
 	</a>
 
 	<section class="mx-auto max-w-3xl rounded-lg border border-zinc-200 bg-white p-5 shadow-2xs">
 		<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
 			<div>
-				<h1 class="text-base font-semibold text-zinc-900">Скрипт холодного звонка</h1>
+				<h1 class="text-base font-semibold text-zinc-900">Скрипт холодного дзвінка</h1>
 				<p class="text-xs text-zinc-400">
-					Хранится в базе и автоматически отображается в карточке каждого бизнеса во время звонка
+					Зберігається в базі й автоматично відображається в картці кожного бізнесу під час дзвінка
 				</p>
 			</div>
 			<span class="text-xs tabular-nums text-zinc-400">
-				Обновлён: {script.updated_at.slice(0, 16)}
+				Оновлено: {script.updated_at.slice(0, 16)}
 			</span>
 		</div>
 
@@ -41,7 +41,7 @@ const script = await getCallScript();
 			</div>
 
 			<div>
-				<label class="mb-1 block text-xs font-medium text-zinc-500">Текст скрипта и отработка возражений</label>
+				<label class="mb-1 block text-xs font-medium text-zinc-500">Текст скрипту та відповіді на заперечення</label>
 				<textarea
 					id="script-content"
 					rows="18"
@@ -54,7 +54,7 @@ const script = await getCallScript();
 					type="submit"
 					class="h-9 cursor-pointer rounded-md bg-zinc-900 px-4 text-xs font-medium text-white transition hover:bg-zinc-700"
 				>
-					Сохранить скрипт
+					Зберегти скрипт
 				</button>
 			</div>
 		</form>
@@ -68,7 +68,7 @@ const script = await getCallScript();
 
 		form.addEventListener('submit', async (event) => {
 			event.preventDefault();
-			globalStatus.textContent = 'Сохранение...';
+			globalStatus.textContent = 'Збереження...';
 			const res = await fetch('/api/script', {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
@@ -79,12 +79,12 @@ const script = await getCallScript();
 			});
 
 			if (!res.ok) {
-				globalStatus.textContent = 'Ошибка сохранения';
+				globalStatus.textContent = 'Помилка збереження';
 				globalStatus.className = 'text-xs text-rose-600';
 				return;
 			}
 
-			globalStatus.textContent = 'Скрипт сохранён';
+			globalStatus.textContent = 'Скрипт збережено';
 			globalStatus.className = 'text-xs text-zinc-400';
 			window.setTimeout(() => {
 				globalStatus.textContent = '';

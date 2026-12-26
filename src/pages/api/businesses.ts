@@ -21,7 +21,7 @@ export const POST: APIRoute = async ({ request }) => {
 	if (!data) return jsonError('Invalid JSON body');
 
 	const name = typeof data.name === 'string' ? data.name.trim() : '';
-	if (!name) return jsonError('Название компании обязательно');
+	if (!name) return jsonError('Назва компанії обовʼязкова');
 
 	const region = typeof data.region === 'string' && isValidRegion(data.region) ? data.region : '';
 	const parsedAmount = typeof data.amount === 'number' ? data.amount : Number(data.amount ?? 0);

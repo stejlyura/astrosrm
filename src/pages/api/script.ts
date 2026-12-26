@@ -13,7 +13,7 @@ export const PUT: APIRoute = async ({ request }) => {
 	const data = await readJsonBody(request);
 	if (!data) return jsonError('Invalid JSON body');
 
-	const title = typeof data.title === 'string' ? data.title : 'Скрипт холодного звонка';
+	const title = typeof data.title === 'string' ? data.title : 'Скрипт холодного дзвінка';
 	const content = typeof data.content === 'string' ? data.content : '';
 
 	const saved = await saveCallScript(title, content);
