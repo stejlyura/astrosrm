@@ -14,6 +14,7 @@ import {
 	listTodos,
 } from '../../lib/db';
 import { parsePositiveId } from '../../lib/http';
+import { normalizeLinkUrl, parseBusinessLinks } from '../../lib/links';
 import { getRegionName, UKRAINE_REGIONS } from '../../lib/regions';
 
 export const prerender = false;
@@ -35,6 +36,7 @@ const [callLogs, todos, scripts] = await Promise.all([
 ]);
 
 const activeScript = scripts[0] ?? null;
+const initialLinks = parseBusinessLinks(business.website);
 ---
 
 <AppLayout title={business.name} activeNav="businesses">
@@ -203,29 +205,6 @@ const activeScript = scripts[0] ?? null;
 					</div>
 
 					<div>
-						<label class="mb-1 block text-xs font-medium text-zinc-500">Сайт / Instagram</label>
-						<div class="flex gap-1.5">
-							<input
-								name="website"
-								type="text"
-								value={business.website}
-								placeholder="https://..."
-								class="h-9 min-w-0 flex-1 rounded-md border border-zinc-300 px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
-							/>
-							{business.website && (
-								<a
-									href={business.website.startsWith('http') ? business.website : `https://${business.website}`}
-									target="_blank"
-									rel="noopener noreferrer"
-									class="inline-flex h-9 items-center rounded-md border border-zinc-300 px-2.5 text-xs text-zinc-700 hover:bg-zinc-50"
-								>
-									↗
-								</a>
-							)}
-						</div>
-					</div>
-
-					<div>
 						<label class="mb-1 block text-xs font-medium text-zinc-500">Статус</label>
 						<select
 							name="status"
@@ -257,6 +236,64 @@ const activeScript = scripts[0] ?? null;
 							value={business.next_call_at}
 							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm tabular-nums focus:border-zinc-500 focus:outline-none"
 						/>
+					</div>
+
+					<div class="sm:col-span-2">
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Посилання</label>
+						<input id="website-hidden-input" name="website" type="hidden" value={JSON.stringify(initialLinks)} />
+
+						<div class="space-y-2 rounded-md border border-zinc-200 bg-zinc-50/60 p-2.5">
+							<ul id="links-list" class:list={['space-y-1.5', { hidden: initialLinks.length === 0 }]}>
+								{initialLinks.map((link, index) => (
+									<li data-link-index={index} class="flex items-center justify-between gap-2 rounded border border-zinc-200 bg-white px-2.5 py-1.5 text-xs">
+										<div class="flex min-w-0 items-center gap-2">
+											<span class="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-700">
+												{link.label}
+											</span>
+											<a
+												href={normalizeLinkUrl(link.url)}
+												target="_blank"
+												rel="noopener noreferrer"
+												class="truncate text-emerald-700 hover:underline"
+											>
+												{link.url}
+											</a>
+										</div>
+										<button
+											type="button"
+											data-remove-link={index}
+											title="Видалити посилання"
+											class="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded text-zinc-400 transition hover:bg-rose-50 hover:text-rose-600"
+										>
+											×
+										</button>
+									</li>
+								))}
+							</ul>
+
+							<div class="flex flex-wrap gap-2">
+								<input
+									id="new-link-label"
+									type="text"
+									placeholder="Назва (Сайт, Instagram...)"
+									class="h-8 w-40 rounded border border-zinc-300 bg-white px-2 text-xs focus:border-zinc-500 focus:outline-none sm:w-44"
+								/>
+								<input
+									id="new-link-url"
+									type="text"
+									placeholder="https://..."
+									class="h-8 min-w-[180px] flex-1 rounded border border-zinc-300 bg-white px-2 text-xs focus:border-zinc-500 focus:outline-none"
+								/>
+								<button
+									id="add-link-btn"
+									type="button"
+									title="Додати посилання"
+									class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded bg-zinc-900 text-sm font-medium text-white transition hover:bg-zinc-700"
+								>
+									+
+								</button>
+							</div>
+						</div>
 					</div>
 
 					<div class="sm:col-span-2">
@@ -464,9 +501,10 @@ const activeScript = scripts[0] ?? null;
 		</aside>
 	</div>
 
-	<script define:vars={{ businessId: business.id, allScripts: scripts }}>
+	<script define:vars={{ businessId: business.id, allScripts: scripts, initialLinksData: initialLinks }}>
 		window.__CRM_BUSINESS_ID__ = businessId;
 		window.__CRM_ALL_SCRIPTS__ = allScripts;
+		window.__CRM_INITIAL_LINKS__ = initialLinksData;
 	</script>
 
 	<script>
@@ -477,6 +515,7 @@ const activeScript = scripts[0] ?? null;
 			type BusinessStatus,
 			type CallOutcome,
 		} from '../../lib/constants';
+		import { normalizeLinkUrl, type BusinessLink } from '../../lib/links';
 
 		interface CallScriptItem {
 			id: number;
@@ -487,6 +526,9 @@ const activeScript = scripts[0] ?? null;
 
 		const businessId = (window as unknown as { __CRM_BUSINESS_ID__: number }).__CRM_BUSINESS_ID__;
 		const allScripts = (window as unknown as { __CRM_ALL_SCRIPTS__: CallScriptItem[] }).__CRM_ALL_SCRIPTS__ ?? [];
+		const currentLinks: BusinessLink[] = [
+			...((window as unknown as { __CRM_INITIAL_LINKS__: BusinessLink[] }).__CRM_INITIAL_LINKS__ ?? []),
+		];
 		const globalStatus = document.getElementById('global-status') as HTMLSpanElement;
 
 		function setGlobalStatus(text: string, isError = false): void {
@@ -534,6 +576,105 @@ const activeScript = scripts[0] ?? null;
 			if (found && scriptContentView) {
 				scriptContentView.textContent = found.content;
 			}
+		});
+
+		// Links (+ add / remove)
+		const linksList = document.getElementById('links-list') as HTMLUListElement;
+		const websiteHiddenInput = document.getElementById('website-hidden-input') as HTMLInputElement;
+		const newLinkLabel = document.getElementById('new-link-label') as HTMLInputElement;
+		const newLinkUrl = document.getElementById('new-link-url') as HTMLInputElement;
+		const addLinkBtn = document.getElementById('add-link-btn') as HTMLButtonElement;
+
+		function renderLinks(): void {
+			websiteHiddenInput.value = JSON.stringify(currentLinks);
+			linksList.classList.toggle('hidden', currentLinks.length === 0);
+			linksList.replaceChildren(
+				...currentLinks.map((link, index) => {
+					const li = document.createElement('li');
+					li.dataset.linkIndex = String(index);
+					li.className = 'flex items-center justify-between gap-2 rounded border border-zinc-200 bg-white px-2.5 py-1.5 text-xs';
+
+					const left = document.createElement('div');
+					left.className = 'flex min-w-0 items-center gap-2';
+
+					const badge = document.createElement('span');
+					badge.className = 'shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-700';
+					badge.textContent = link.label;
+
+					const anchor = document.createElement('a');
+					anchor.href = normalizeLinkUrl(link.url);
+					anchor.target = '_blank';
+					anchor.rel = 'noopener noreferrer';
+					anchor.className = 'truncate text-emerald-700 hover:underline';
+					anchor.textContent = link.url;
+
+					left.append(badge, anchor);
+
+					const delBtn = document.createElement('button');
+					delBtn.type = 'button';
+					delBtn.dataset.removeLink = String(index);
+					delBtn.title = 'Видалити посилання';
+					delBtn.className = 'inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded text-zinc-400 transition hover:bg-rose-50 hover:text-rose-600';
+					delBtn.textContent = '×';
+
+					li.append(left, delBtn);
+					return li;
+				}),
+			);
+		}
+
+		async function persistLinks(): Promise<void> {
+			setGlobalStatus('Збереження...');
+			const res = await fetch(`/api/businesses/${businessId}`, {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ website: JSON.stringify(currentLinks) }),
+			});
+			if (!res.ok) {
+				setGlobalStatus('Помилка збереження', true);
+				return;
+			}
+			setGlobalStatus('Збережено');
+		}
+
+		async function handleAddLink(): Promise<void> {
+			const url = newLinkUrl.value.trim();
+			if (!url) {
+				newLinkUrl.focus();
+				return;
+			}
+			const label = newLinkLabel.value.trim() || 'Посилання';
+			currentLinks.push({ label, url });
+			newLinkLabel.value = '';
+			newLinkUrl.value = '';
+			renderLinks();
+			newLinkLabel.focus();
+			await persistLinks();
+		}
+
+		addLinkBtn.addEventListener('click', () => {
+			void handleAddLink();
+		});
+
+		[newLinkLabel, newLinkUrl].forEach((input) => {
+			input.addEventListener('keydown', (event) => {
+				if (event.key === 'Enter') {
+					event.preventDefault();
+					void handleAddLink();
+				}
+			});
+		});
+
+		linksList.addEventListener('click', async (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLElement)) return;
+			const btn = target.closest<HTMLButtonElement>('[data-remove-link]');
+			if (!btn) return;
+			const index = Number(btn.dataset.removeLink);
+			if (!Number.isInteger(index) || index < 0 || index >= currentLinks.length) return;
+			currentLinks.splice(index, 1);
+			renderLinks();
+			await persistLinks();
 		});
 
 		// Profile form save
