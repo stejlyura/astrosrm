@@ -2,9 +2,19 @@ import { env } from 'cloudflare:workers';
 import {
 	isBusinessStatus,
 	isCallOutcome,
+	isCurrencyCode,
+	isEditRound,
+	isMrrStatus,
+	isPaymentStatus,
 	isTodoPriority,
+	LEGACY_STATUS_MAP,
+	normalizeBusinessStatus,
 	type BusinessStatus,
 	type CallOutcome,
+	type CurrencyCode,
+	type EditRound,
+	type MrrStatus,
+	type PaymentStatus,
 	type TodoPriority,
 } from './constants';
 import { isValidRegion } from './regions';
@@ -20,7 +30,30 @@ export interface Business {
 	contact_person: string;
 	website: string;
 	status: BusinessStatus;
+	status_reason: string;
+	next_step: string;
 	amount: number;
+	currency: CurrencyCode;
+	prepay_amount: number;
+	prepay_date: string;
+	prepay_status: PaymentStatus;
+	final_amount: number;
+	final_date: string;
+	final_status: PaymentStatus;
+	mrr_amount: number;
+	mrr_next_date: string;
+	mrr_status: MrrStatus;
+	expenses_amount: number;
+	expenses_note: string;
+	edit_round: EditRound;
+	launch_checklist: string;
+	infra_repo_url: string;
+	infra_prod_url: string;
+	infra_staging_url: string;
+	infra_hosting: string;
+	domain_renew_at: string;
+	infra_notes: string;
+	upsell_modules: string;
 	calls_count: number;
 	next_call_at: string;
 	note: string;
@@ -71,15 +104,26 @@ export interface RegionStat {
 	amount: number;
 }
 
+export interface DashboardAlert {
+	kind: 'mrr_due' | 'domain_renew' | 'missing_next_step';
+	businessId: number;
+	businessName: string;
+	detail: string;
+	date: string;
+}
+
 export interface DashboardSummary {
 	totalBusinesses: number;
 	dueTodayCount: number;
 	activePipelineCount: number;
-	wonCount: number;
-	pipelineAmount: number;
-	wonAmount: number;
+	activeMrrCount: number;
+	mrrTotalUsd: number;
+	mrrTotalUah: number;
+	netProfitUsd: number;
+	netProfitUah: number;
 	regionStats: RegionStat[];
 	callQueue: Business[];
+	alerts: DashboardAlert[];
 }
 
 export interface BusinessFilters {
@@ -99,7 +143,9 @@ export interface BusinessCreateInput {
 	contact_person?: string;
 	website?: string;
 	status?: BusinessStatus;
+	next_step?: string;
 	amount?: number;
+	currency?: CurrencyCode;
 	next_call_at?: string;
 	note?: string;
 }
@@ -114,11 +160,67 @@ export interface BusinessUpdateInput {
 	contact_person?: string;
 	website?: string;
 	status?: BusinessStatus;
+	status_reason?: string;
+	next_step?: string;
 	amount?: number;
+	currency?: CurrencyCode;
+	prepay_amount?: number;
+	prepay_date?: string;
+	prepay_status?: PaymentStatus;
+	final_amount?: number;
+	final_date?: string;
+	final_status?: PaymentStatus;
+	mrr_amount?: number;
+	mrr_next_date?: string;
+	mrr_status?: MrrStatus;
+	expenses_amount?: number;
+	expenses_note?: string;
+	edit_round?: EditRound;
+	launch_checklist?: string;
+	infra_repo_url?: string;
+	infra_prod_url?: string;
+	infra_staging_url?: string;
+	infra_hosting?: string;
+	domain_renew_at?: string;
+	infra_notes?: string;
+	upsell_modules?: string;
 	calls_count?: number;
 	next_call_at?: string;
 	note?: string;
 }
+
+const BUSINESS_COLUMNS = `id, name, region, city, address, category, phone, contact_person, website,
+	status, status_reason, next_step, amount, currency, prepay_amount, prepay_date, prepay_status,
+	final_amount, final_date, final_status, mrr_amount, mrr_next_date, mrr_status,
+	expenses_amount, expenses_note, edit_round, launch_checklist,
+	infra_repo_url, infra_prod_url, infra_staging_url, infra_hosting, domain_renew_at, infra_notes,
+	upsell_modules, calls_count, next_call_at, note, created_at, updated_at`;
+
+const EXTRA_BUSINESS_COLUMNS: readonly { name: string; sql: string }[] = [
+	{ name: 'status_reason', sql: "ALTER TABLE businesses ADD COLUMN status_reason TEXT NOT NULL DEFAULT ''" },
+	{ name: 'next_step', sql: "ALTER TABLE businesses ADD COLUMN next_step TEXT NOT NULL DEFAULT ''" },
+	{ name: 'currency', sql: "ALTER TABLE businesses ADD COLUMN currency TEXT NOT NULL DEFAULT 'USD'" },
+	{ name: 'prepay_amount', sql: 'ALTER TABLE businesses ADD COLUMN prepay_amount INTEGER NOT NULL DEFAULT 0' },
+	{ name: 'prepay_date', sql: "ALTER TABLE businesses ADD COLUMN prepay_date TEXT NOT NULL DEFAULT ''" },
+	{ name: 'prepay_status', sql: "ALTER TABLE businesses ADD COLUMN prepay_status TEXT NOT NULL DEFAULT 'waiting'" },
+	{ name: 'final_amount', sql: 'ALTER TABLE businesses ADD COLUMN final_amount INTEGER NOT NULL DEFAULT 0' },
+	{ name: 'final_date', sql: "ALTER TABLE businesses ADD COLUMN final_date TEXT NOT NULL DEFAULT ''" },
+	{ name: 'final_status', sql: "ALTER TABLE businesses ADD COLUMN final_status TEXT NOT NULL DEFAULT 'waiting'" },
+	{ name: 'mrr_amount', sql: 'ALTER TABLE businesses ADD COLUMN mrr_amount INTEGER NOT NULL DEFAULT 0' },
+	{ name: 'mrr_next_date', sql: "ALTER TABLE businesses ADD COLUMN mrr_next_date TEXT NOT NULL DEFAULT ''" },
+	{ name: 'mrr_status', sql: "ALTER TABLE businesses ADD COLUMN mrr_status TEXT NOT NULL DEFAULT 'none'" },
+	{ name: 'expenses_amount', sql: 'ALTER TABLE businesses ADD COLUMN expenses_amount INTEGER NOT NULL DEFAULT 0' },
+	{ name: 'expenses_note', sql: "ALTER TABLE businesses ADD COLUMN expenses_note TEXT NOT NULL DEFAULT ''" },
+	{ name: 'edit_round', sql: "ALTER TABLE businesses ADD COLUMN edit_round TEXT NOT NULL DEFAULT 'round_1'" },
+	{ name: 'launch_checklist', sql: "ALTER TABLE businesses ADD COLUMN launch_checklist TEXT NOT NULL DEFAULT '{}'" },
+	{ name: 'infra_repo_url', sql: "ALTER TABLE businesses ADD COLUMN infra_repo_url TEXT NOT NULL DEFAULT ''" },
+	{ name: 'infra_prod_url', sql: "ALTER TABLE businesses ADD COLUMN infra_prod_url TEXT NOT NULL DEFAULT ''" },
+	{ name: 'infra_staging_url', sql: "ALTER TABLE businesses ADD COLUMN infra_staging_url TEXT NOT NULL DEFAULT ''" },
+	{ name: 'infra_hosting', sql: "ALTER TABLE businesses ADD COLUMN infra_hosting TEXT NOT NULL DEFAULT ''" },
+	{ name: 'domain_renew_at', sql: "ALTER TABLE businesses ADD COLUMN domain_renew_at TEXT NOT NULL DEFAULT ''" },
+	{ name: 'infra_notes', sql: "ALTER TABLE businesses ADD COLUMN infra_notes TEXT NOT NULL DEFAULT ''" },
+	{ name: 'upsell_modules', sql: "ALTER TABLE businesses ADD COLUMN upsell_modules TEXT NOT NULL DEFAULT '{}'" },
+];
 
 const DEFAULT_SCRIPT_CONTENT = `1. ПРИВІТАННЯ (5–10 сек)
 Добрий день, [Ім'я]! Мене звати [Моє ім'я]. Телефоную вам щодо [назва компанії / міста], чи зручно зараз поговорити кілька хвилин?
@@ -145,6 +247,18 @@ function getDb(): D1Database {
 	return env.DB;
 }
 
+function hydrateBusiness(row: Business): Business {
+	return {
+		...row,
+		status: normalizeBusinessStatus(row.status),
+		currency: isCurrencyCode(row.currency) ? row.currency : 'USD',
+		prepay_status: isPaymentStatus(row.prepay_status) ? row.prepay_status : 'waiting',
+		final_status: isPaymentStatus(row.final_status) ? row.final_status : 'waiting',
+		mrr_status: isMrrStatus(row.mrr_status) ? row.mrr_status : 'none',
+		edit_round: isEditRound(row.edit_round) ? row.edit_round : 'round_1',
+	};
+}
+
 export async function ensureSchema(): Promise<D1Database> {
 	const db = getDb();
 	if (schemaReady) return db;
@@ -161,8 +275,31 @@ export async function ensureSchema(): Promise<D1Database> {
 				phone TEXT NOT NULL DEFAULT '',
 				contact_person TEXT NOT NULL DEFAULT '',
 				website TEXT NOT NULL DEFAULT '',
-				status TEXT NOT NULL DEFAULT 'new',
+				status TEXT NOT NULL DEFAULT 'new_lead',
+				status_reason TEXT NOT NULL DEFAULT '',
+				next_step TEXT NOT NULL DEFAULT '',
 				amount INTEGER NOT NULL DEFAULT 0,
+				currency TEXT NOT NULL DEFAULT 'USD',
+				prepay_amount INTEGER NOT NULL DEFAULT 0,
+				prepay_date TEXT NOT NULL DEFAULT '',
+				prepay_status TEXT NOT NULL DEFAULT 'waiting',
+				final_amount INTEGER NOT NULL DEFAULT 0,
+				final_date TEXT NOT NULL DEFAULT '',
+				final_status TEXT NOT NULL DEFAULT 'waiting',
+				mrr_amount INTEGER NOT NULL DEFAULT 0,
+				mrr_next_date TEXT NOT NULL DEFAULT '',
+				mrr_status TEXT NOT NULL DEFAULT 'none',
+				expenses_amount INTEGER NOT NULL DEFAULT 0,
+				expenses_note TEXT NOT NULL DEFAULT '',
+				edit_round TEXT NOT NULL DEFAULT 'round_1',
+				launch_checklist TEXT NOT NULL DEFAULT '{}',
+				infra_repo_url TEXT NOT NULL DEFAULT '',
+				infra_prod_url TEXT NOT NULL DEFAULT '',
+				infra_staging_url TEXT NOT NULL DEFAULT '',
+				infra_hosting TEXT NOT NULL DEFAULT '',
+				domain_renew_at TEXT NOT NULL DEFAULT '',
+				infra_notes TEXT NOT NULL DEFAULT '',
+				upsell_modules TEXT NOT NULL DEFAULT '{}',
 				calls_count INTEGER NOT NULL DEFAULT 0,
 				next_call_at TEXT NOT NULL DEFAULT '',
 				note TEXT NOT NULL DEFAULT '',
@@ -208,6 +345,26 @@ export async function ensureSchema(): Promise<D1Database> {
 		),
 	]);
 
+	// Add missing columns if upgrading an existing D1 database
+	const colsRes = await db.prepare('PRAGMA table_info(businesses)').all<{ name: string }>();
+	const existingCols = new Set(colsRes.results.map((c) => c.name));
+	const alterStmts = EXTRA_BUSINESS_COLUMNS
+		.filter((col) => !existingCols.has(col.name))
+		.map((col) => db.prepare(col.sql));
+	if (alterStmts.length > 0) {
+		await db.batch(alterStmts);
+	}
+
+	// Migrate legacy statuses if any exist
+	const legacyStmts = Object.entries(LEGACY_STATUS_MAP)
+		.filter(([oldStatus, newStatus]) => oldStatus !== newStatus)
+		.map(([oldStatus, newStatus]) =>
+			db.prepare('UPDATE businesses SET status = ? WHERE status = ?').bind(newStatus, oldStatus),
+		);
+	if (legacyStmts.length > 0) {
+		await db.batch(legacyStmts);
+	}
+
 	// Upgrade legacy single-row call_scripts table if it exists locally
 	const schemaRow = await db
 		.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'call_scripts'")
@@ -249,8 +406,10 @@ export async function ensureSchema(): Promise<D1Database> {
 	return db;
 }
 
-export function getTodayIsoDate(): string {
-	return new Date().toISOString().slice(0, 10);
+export function getTodayIsoDate(offsetDays = 0): string {
+	const date = new Date();
+	date.setUTCDate(date.getUTCDate() + offsetDays);
+	return date.toISOString().slice(0, 10);
 }
 
 export async function listBusinesses(filters: BusinessFilters = {}): Promise<Business[]> {
@@ -262,9 +421,9 @@ export async function listBusinesses(filters: BusinessFilters = {}): Promise<Bus
 	if (query.length > 0) {
 		const pattern = `%${query}%`;
 		conditions.push(
-			'(name LIKE ? OR city LIKE ? OR address LIKE ? OR category LIKE ? OR phone LIKE ? OR contact_person LIKE ? OR note LIKE ?)',
+			'(name LIKE ? OR city LIKE ? OR address LIKE ? OR category LIKE ? OR phone LIKE ? OR contact_person LIKE ? OR note LIKE ? OR next_step LIKE ?)',
 		);
-		params.push(pattern, pattern, pattern, pattern, pattern, pattern, pattern);
+		params.push(pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern);
 	}
 
 	if (filters.region && isValidRegion(filters.region)) {
@@ -279,18 +438,16 @@ export async function listBusinesses(filters: BusinessFilters = {}): Promise<Bus
 
 	if (filters.dueToday) {
 		const today = getTodayIsoDate();
-		conditions.push("((next_call_at != '' AND next_call_at <= ?) OR status = 'callback')");
+		conditions.push("((next_call_at != '' AND next_call_at <= ?) OR status IN ('new_lead', 'discovery'))");
 		params.push(today);
 	}
 
 	const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-	const sql = `SELECT id, name, region, city, address, category, phone, contact_person, website,
-		status, amount, calls_count, next_call_at, note, created_at, updated_at
-		FROM businesses ${whereClause}
+	const sql = `SELECT ${BUSINESS_COLUMNS} FROM businesses ${whereClause}
 		ORDER BY updated_at DESC, id DESC LIMIT 300`;
 
 	const res = await db.prepare(sql).bind(...params).all<Business>();
-	return res.results;
+	return res.results.map(hydrateBusiness);
 }
 
 export async function listBusinessOptions(): Promise<BusinessOption[]> {
@@ -304,14 +461,10 @@ export async function listBusinessOptions(): Promise<BusinessOption[]> {
 export async function getBusinessById(id: number): Promise<Business | null> {
 	const db = await ensureSchema();
 	const row = await db
-		.prepare(
-			`SELECT id, name, region, city, address, category, phone, contact_person, website,
-			status, amount, calls_count, next_call_at, note, created_at, updated_at
-			FROM businesses WHERE id = ?`,
-		)
+		.prepare(`SELECT ${BUSINESS_COLUMNS} FROM businesses WHERE id = ?`)
 		.bind(id)
 		.first<Business>();
-	return row ?? null;
+	return row ? hydrateBusiness(row) : null;
 }
 
 export async function createBusiness(input: BusinessCreateInput): Promise<Business> {
@@ -320,17 +473,17 @@ export async function createBusiness(input: BusinessCreateInput): Promise<Busine
 	if (!name) throw new Error('Назва компанії обовʼязкова');
 
 	const region = isValidRegion(input.region) ? input.region : '';
-	const status: BusinessStatus = isBusinessStatus(input.status) ? input.status : 'new';
+	const status: BusinessStatus = isBusinessStatus(input.status) ? input.status : 'new_lead';
+	const currency: CurrencyCode = isCurrencyCode(input.currency) ? input.currency : 'USD';
 	const amount = Number.isFinite(input.amount) ? Math.max(0, Math.round(input.amount ?? 0)) : 0;
 
 	const row = await db
 		.prepare(
 			`INSERT INTO businesses (
 				name, region, city, address, category, phone, contact_person, website,
-				status, amount, next_call_at, note, created_at, updated_at
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
-			RETURNING id, name, region, city, address, category, phone, contact_person, website,
-				status, amount, calls_count, next_call_at, note, created_at, updated_at`,
+				status, next_step, amount, currency, next_call_at, note, created_at, updated_at
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+			RETURNING ${BUSINESS_COLUMNS}`,
 		)
 		.bind(
 			name,
@@ -342,14 +495,16 @@ export async function createBusiness(input: BusinessCreateInput): Promise<Busine
 			(input.contact_person ?? '').trim(),
 			(input.website ?? '').trim(),
 			status,
+			(input.next_step ?? '').trim(),
 			amount,
+			currency,
 			(input.next_call_at ?? '').trim(),
 			(input.note ?? '').trim(),
 		)
 		.first<Business>();
 
 	if (!row) throw new Error('Не вдалося створити бізнес');
-	return row;
+	return hydrateBusiness(row);
 }
 
 const STRING_FIELDS = new Set([
@@ -361,8 +516,31 @@ const STRING_FIELDS = new Set([
 	'phone',
 	'contact_person',
 	'website',
+	'status_reason',
+	'next_step',
+	'prepay_date',
+	'final_date',
+	'mrr_next_date',
+	'expenses_note',
+	'launch_checklist',
+	'infra_repo_url',
+	'infra_prod_url',
+	'infra_staging_url',
+	'infra_hosting',
+	'domain_renew_at',
+	'infra_notes',
+	'upsell_modules',
 	'next_call_at',
 	'note',
+]);
+
+const INT_FIELDS = new Set([
+	'amount',
+	'prepay_amount',
+	'final_amount',
+	'mrr_amount',
+	'expenses_amount',
+	'calls_count',
 ]);
 
 export async function updateBusiness(id: number, input: BusinessUpdateInput): Promise<Business | null> {
@@ -380,37 +558,49 @@ export async function updateBusiness(id: number, input: BusinessUpdateInput): Pr
 			params.push(trimmed);
 			continue;
 		}
-
 		if (key === 'region') {
 			if (!isValidRegion(rawValue)) throw new Error('Некоректна область');
 			sets.push('region = ?');
 			params.push(rawValue);
 			continue;
 		}
-
 		if (key === 'status') {
 			if (!isBusinessStatus(rawValue)) throw new Error('Некоректний статус');
 			sets.push('status = ?');
 			params.push(rawValue);
 			continue;
 		}
-
-		if (key === 'amount') {
+		if (key === 'currency') {
+			if (!isCurrencyCode(rawValue)) throw new Error('Некоректна валюта');
+			sets.push('currency = ?');
+			params.push(rawValue);
+			continue;
+		}
+		if (key === 'prepay_status' || key === 'final_status') {
+			if (!isPaymentStatus(rawValue)) throw new Error('Некоректний статус оплати');
+			sets.push(`${key} = ?`);
+			params.push(rawValue);
+			continue;
+		}
+		if (key === 'mrr_status') {
+			if (!isMrrStatus(rawValue)) throw new Error('Некоректний статус MRR');
+			sets.push('mrr_status = ?');
+			params.push(rawValue);
+			continue;
+		}
+		if (key === 'edit_round') {
+			if (!isEditRound(rawValue)) throw new Error('Некоректне коло правок');
+			sets.push('edit_round = ?');
+			params.push(rawValue);
+			continue;
+		}
+		if (INT_FIELDS.has(key)) {
 			const num = Number(rawValue);
-			if (!Number.isFinite(num)) throw new Error('Некоректна сума');
-			sets.push('amount = ?');
+			if (!Number.isFinite(num)) throw new Error('Некоректне числове значення');
+			sets.push(`${key} = ?`);
 			params.push(Math.max(0, Math.round(num)));
 			continue;
 		}
-
-		if (key === 'calls_count') {
-			const num = Number(rawValue);
-			if (!Number.isFinite(num)) throw new Error('Некоректна кількість дзвінків');
-			sets.push('calls_count = ?');
-			params.push(Math.max(0, Math.round(num)));
-			continue;
-		}
-
 		if (STRING_FIELDS.has(key)) {
 			sets.push(`${key} = ?`);
 			params.push(String(rawValue).trim());
@@ -423,15 +613,11 @@ export async function updateBusiness(id: number, input: BusinessUpdateInput): Pr
 	params.push(id);
 
 	const row = await db
-		.prepare(
-			`UPDATE businesses SET ${sets.join(', ')} WHERE id = ?
-			RETURNING id, name, region, city, address, category, phone, contact_person, website,
-				status, amount, calls_count, next_call_at, note, created_at, updated_at`,
-		)
+		.prepare(`UPDATE businesses SET ${sets.join(', ')} WHERE id = ? RETURNING ${BUSINESS_COLUMNS}`)
 		.bind(...params)
 		.first<Business>();
 
-	return row ?? null;
+	return row ? hydrateBusiness(row) : null;
 }
 
 export async function deleteBusiness(id: number): Promise<boolean> {
@@ -608,31 +794,39 @@ export async function logCall(input: {
 	params.push(input.business_id);
 
 	const business = await db
-		.prepare(
-			`UPDATE businesses SET ${sets.join(', ')} WHERE id = ?
-			RETURNING id, name, region, city, address, category, phone, contact_person, website,
-				status, amount, calls_count, next_call_at, note, created_at, updated_at`,
-		)
+		.prepare(`UPDATE businesses SET ${sets.join(', ')} WHERE id = ? RETURNING ${BUSINESS_COLUMNS}`)
 		.bind(...params)
 		.first<Business>();
 
-	return { call, business: business ?? null };
+	return { call, business: business ? hydrateBusiness(business) : null };
 }
 
 export async function getDashboardSummary(): Promise<DashboardSummary> {
 	const db = await ensureSchema();
 	const today = getTodayIsoDate();
+	const plus3Days = getTodayIsoDate(3);
+	const plus14Days = getTodayIsoDate(14);
 
-	const [totalsRow, regionRows, queueRows] = await Promise.all([
+	const [totalsRow, regionRows, queueRows, allAlertsRows] = await Promise.all([
 		db
 			.prepare(
 				`SELECT
 					COUNT(*) AS totalBusinesses,
-					SUM(CASE WHEN (next_call_at != '' AND next_call_at <= ?) OR status = 'callback' THEN 1 ELSE 0 END) AS dueTodayCount,
-					SUM(CASE WHEN status IN ('interested', 'proposal', 'callback') THEN 1 ELSE 0 END) AS activePipelineCount,
-					SUM(CASE WHEN status = 'won' THEN 1 ELSE 0 END) AS wonCount,
-					COALESCE(SUM(CASE WHEN status IN ('interested', 'proposal', 'callback') THEN amount ELSE 0 END), 0) AS pipelineAmount,
-					COALESCE(SUM(CASE WHEN status = 'won' THEN amount ELSE 0 END), 0) AS wonAmount
+					SUM(CASE WHEN (next_call_at != '' AND next_call_at <= ?) AND status NOT IN ('paused', 'lost') THEN 1 ELSE 0 END) AS dueTodayCount,
+					SUM(CASE WHEN status IN ('discovery', 'invoice_50', 'in_progress', 'staging_edits', 'payment_50') THEN 1 ELSE 0 END) AS activePipelineCount,
+					SUM(CASE WHEN status = 'active_mrr' OR mrr_status = 'active' THEN 1 ELSE 0 END) AS activeMrrCount,
+					COALESCE(SUM(CASE WHEN mrr_status = 'active' AND currency = 'USD' THEN mrr_amount ELSE 0 END), 0) AS mrrTotalUsd,
+					COALESCE(SUM(CASE WHEN mrr_status = 'active' AND currency = 'UAH' THEN mrr_amount ELSE 0 END), 0) AS mrrTotalUah,
+					COALESCE(SUM(CASE WHEN currency = 'USD' THEN
+						(CASE WHEN prepay_status = 'paid' THEN prepay_amount ELSE 0 END) +
+						(CASE WHEN final_status = 'paid' THEN final_amount ELSE 0 END) -
+						expenses_amount
+					ELSE 0 END), 0) AS netProfitUsd,
+					COALESCE(SUM(CASE WHEN currency = 'UAH' THEN
+						(CASE WHEN prepay_status = 'paid' THEN prepay_amount ELSE 0 END) +
+						(CASE WHEN final_status = 'paid' THEN final_amount ELSE 0 END) -
+						expenses_amount
+					ELSE 0 END), 0) AS netProfitUah
 				FROM businesses`,
 			)
 			.bind(today)
@@ -640,17 +834,19 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 				totalBusinesses: number;
 				dueTodayCount: number | null;
 				activePipelineCount: number | null;
-				wonCount: number | null;
-				pipelineAmount: number;
-				wonAmount: number;
+				activeMrrCount: number | null;
+				mrrTotalUsd: number;
+				mrrTotalUah: number;
+				netProfitUsd: number;
+				netProfitUah: number;
 			}>(),
 		db
 			.prepare(
 				`SELECT
 					region,
 					COUNT(*) AS total,
-					SUM(CASE WHEN status = 'won' THEN 1 ELSE 0 END) AS won,
-					SUM(CASE WHEN status IN ('interested', 'proposal', 'callback') THEN 1 ELSE 0 END) AS active,
+					SUM(CASE WHEN status = 'active_mrr' THEN 1 ELSE 0 END) AS won,
+					SUM(CASE WHEN status IN ('discovery', 'invoice_50', 'in_progress', 'staging_edits', 'payment_50') THEN 1 ELSE 0 END) AS active,
 					COALESCE(SUM(amount), 0) AS amount
 				FROM businesses
 				WHERE region != ''
@@ -659,16 +855,14 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 			.all<RegionStat>(),
 		db
 			.prepare(
-				`SELECT id, name, region, city, address, category, phone, contact_person, website,
-					status, amount, calls_count, next_call_at, note, created_at, updated_at
+				`SELECT ${BUSINESS_COLUMNS}
 				FROM businesses
-				WHERE status NOT IN ('won', 'lost')
+				WHERE status NOT IN ('paused', 'lost')
 				ORDER BY
 					CASE
 						WHEN next_call_at != '' AND next_call_at <= ? THEN 0
-						WHEN status = 'callback' THEN 1
-						WHEN status = 'new' THEN 2
-						ELSE 3
+						WHEN status IN ('new_lead', 'discovery') THEN 1
+						ELSE 2
 					END ASC,
 					CASE WHEN next_call_at = '' THEN '9999-12-31' ELSE next_call_at END ASC,
 					updated_at DESC
@@ -676,17 +870,75 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 			)
 			.bind(today)
 			.all<Business>(),
+		db
+			.prepare(
+				`SELECT id, name, status, next_step, next_call_at, mrr_status, mrr_amount, currency, mrr_next_date, domain_renew_at
+				FROM businesses
+				WHERE status NOT IN ('paused', 'lost')
+					OR (mrr_status = 'active' AND mrr_next_date != '' AND mrr_next_date <= ?)
+					OR (domain_renew_at != '' AND domain_renew_at <= ?)
+				LIMIT 100`,
+			)
+			.bind(plus3Days, plus14Days)
+			.all<{
+				id: number;
+				name: string;
+				status: string;
+				next_step: string;
+				next_call_at: string;
+				mrr_status: string;
+				mrr_amount: number;
+				currency: string;
+				mrr_next_date: string;
+				domain_renew_at: string;
+			}>(),
 	]);
+
+	const alerts: DashboardAlert[] = [];
+	for (const row of allAlertsRows.results) {
+		if (row.mrr_status === 'active' && row.mrr_next_date && row.mrr_next_date <= plus3Days) {
+			const symbol = row.currency === 'UAH' ? '₴' : '$';
+			alerts.push({
+				kind: 'mrr_due',
+				businessId: row.id,
+				businessName: row.name,
+				detail: `Оплата MRR (${symbol}${row.mrr_amount})`,
+				date: row.mrr_next_date,
+			});
+		}
+		if (row.domain_renew_at && row.domain_renew_at <= plus14Days) {
+			alerts.push({
+				kind: 'domain_renew',
+				businessId: row.id,
+				businessName: row.name,
+				detail: 'Продовження домену',
+				date: row.domain_renew_at,
+			});
+		}
+		const normStatus = normalizeBusinessStatus(row.status);
+		if (normStatus !== 'paused' && normStatus !== 'lost' && (!row.next_step.trim() || !row.next_call_at.trim())) {
+			alerts.push({
+				kind: 'missing_next_step',
+				businessId: row.id,
+				businessName: row.name,
+				detail: 'Не вказано наступний крок або дату',
+				date: '',
+			});
+		}
+	}
 
 	return {
 		totalBusinesses: totalsRow?.totalBusinesses ?? 0,
 		dueTodayCount: totalsRow?.dueTodayCount ?? 0,
 		activePipelineCount: totalsRow?.activePipelineCount ?? 0,
-		wonCount: totalsRow?.wonCount ?? 0,
-		pipelineAmount: totalsRow?.pipelineAmount ?? 0,
-		wonAmount: totalsRow?.wonAmount ?? 0,
+		activeMrrCount: totalsRow?.activeMrrCount ?? 0,
+		mrrTotalUsd: totalsRow?.mrrTotalUsd ?? 0,
+		mrrTotalUah: totalsRow?.mrrTotalUah ?? 0,
+		netProfitUsd: totalsRow?.netProfitUsd ?? 0,
+		netProfitUah: totalsRow?.netProfitUah ?? 0,
 		regionStats: regionRows.results,
-		callQueue: queueRows.results,
+		callQueue: queueRows.results.map(hydrateBusiness),
+		alerts: alerts.slice(0, 15),
 	};
 }
 

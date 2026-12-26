@@ -1,10 +1,50 @@
 import type { APIRoute } from 'astro';
-import { isBusinessStatus } from '../../../lib/constants';
+import {
+	isBusinessStatus,
+	isCurrencyCode,
+	isEditRound,
+	isMrrStatus,
+	isPaymentStatus,
+} from '../../../lib/constants';
 import { deleteBusiness, getBusinessById, updateBusiness, type BusinessUpdateInput } from '../../../lib/db';
 import { jsonError, parsePositiveId, readJsonBody } from '../../../lib/http';
 import { isValidRegion } from '../../../lib/regions';
 
 export const prerender = false;
+
+const STRING_KEYS: readonly (keyof BusinessUpdateInput)[] = [
+	'city',
+	'address',
+	'category',
+	'phone',
+	'contact_person',
+	'website',
+	'status_reason',
+	'next_step',
+	'prepay_date',
+	'final_date',
+	'mrr_next_date',
+	'expenses_note',
+	'launch_checklist',
+	'infra_repo_url',
+	'infra_prod_url',
+	'infra_staging_url',
+	'infra_hosting',
+	'domain_renew_at',
+	'infra_notes',
+	'upsell_modules',
+	'next_call_at',
+	'note',
+];
+
+const NUMBER_KEYS: readonly (keyof BusinessUpdateInput)[] = [
+	'amount',
+	'prepay_amount',
+	'final_amount',
+	'mrr_amount',
+	'expenses_amount',
+	'calls_count',
+];
 
 export const GET: APIRoute = async ({ params }) => {
 	const id = parsePositiveId(params.id);
@@ -32,28 +72,44 @@ export const PATCH: APIRoute = async ({ params, request }) => {
 		if (!isValidRegion(data.region)) return jsonError('Некоректна область');
 		input.region = data.region;
 	}
-	if (typeof data.city === 'string') input.city = data.city;
-	if (typeof data.address === 'string') input.address = data.address;
-	if (typeof data.category === 'string') input.category = data.category;
-	if (typeof data.phone === 'string') input.phone = data.phone;
-	if (typeof data.contact_person === 'string') input.contact_person = data.contact_person;
-	if (typeof data.website === 'string') input.website = data.website;
-	if (typeof data.next_call_at === 'string') input.next_call_at = data.next_call_at;
-	if (typeof data.note === 'string') input.note = data.note;
-
 	if (data.status !== undefined) {
 		if (!isBusinessStatus(data.status)) return jsonError('Некоректний статус');
 		input.status = data.status;
 	}
-	if (data.amount !== undefined) {
-		const parsed = typeof data.amount === 'number' ? data.amount : Number(data.amount);
-		if (!Number.isFinite(parsed)) return jsonError('Некоректна сума');
-		input.amount = parsed;
+	if (data.currency !== undefined) {
+		if (!isCurrencyCode(data.currency)) return jsonError('Некоректна валюта');
+		input.currency = data.currency;
 	}
-	if (data.calls_count !== undefined) {
-		const parsed = typeof data.calls_count === 'number' ? data.calls_count : Number(data.calls_count);
-		if (!Number.isFinite(parsed)) return jsonError('Некоректна кількість дзвінків');
-		input.calls_count = parsed;
+	if (data.prepay_status !== undefined) {
+		if (!isPaymentStatus(data.prepay_status)) return jsonError('Некоректний статус передоплати');
+		input.prepay_status = data.prepay_status;
+	}
+	if (data.final_status !== undefined) {
+		if (!isPaymentStatus(data.final_status)) return jsonError('Некоректний статус фіналу');
+		input.final_status = data.final_status;
+	}
+	if (data.mrr_status !== undefined) {
+		if (!isMrrStatus(data.mrr_status)) return jsonError('Некоректний статус MRR');
+		input.mrr_status = data.mrr_status;
+	}
+	if (data.edit_round !== undefined) {
+		if (!isEditRound(data.edit_round)) return jsonError('Некоректне коло правок');
+		input.edit_round = data.edit_round;
+	}
+
+	for (const key of STRING_KEYS) {
+		const value = data[key];
+		if (typeof value === 'string') {
+			(input as Record<string, unknown>)[key] = value;
+		}
+	}
+
+	for (const key of NUMBER_KEYS) {
+		const raw = data[key];
+		if (raw === undefined) continue;
+		const parsed = typeof raw === 'number' ? raw : Number(raw);
+		if (!Number.isFinite(parsed)) return jsonError(`Некоректне число для ${key}`);
+		(input as Record<string, unknown>)[key] = parsed;
 	}
 
 	const updated = await updateBusiness(id, input);

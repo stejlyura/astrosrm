@@ -22,11 +22,14 @@ let summary: DashboardSummary = {
 	totalBusinesses: 0,
 	dueTodayCount: 0,
 	activePipelineCount: 0,
-	wonCount: 0,
-	pipelineAmount: 0,
-	wonAmount: 0,
+	activeMrrCount: 0,
+	mrrTotalUsd: 0,
+	mrrTotalUah: 0,
+	netProfitUsd: 0,
+	netProfitUah: 0,
 	regionStats: [],
 	callQueue: [],
+	alerts: [],
 };
 let todos: TodoItem[] = [];
 let businessOptions: BusinessOption[] = [];
@@ -43,6 +46,19 @@ try {
 }
 
 const topRegions = [...summary.regionStats].sort((a, b) => b.total - a.total).slice(0, 6);
+
+function formatMultiCurrency(usd: number, uah: number): string {
+	const parts: string[] = [];
+	if (usd !== 0 || uah === 0) parts.push(`$${usd.toLocaleString('uk-UA')}`);
+	if (uah !== 0) parts.push(`${uah.toLocaleString('uk-UA')} ₴`);
+	return parts.join(' + ');
+}
+
+const ALERT_BADGE_MAP = {
+	mrr_due: { label: 'MRR ≤ 3 дні', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+	domain_renew: { label: 'Домен ≤ 14 дн.', cls: 'bg-rose-50 text-rose-800 border-rose-200' },
+	missing_next_step: { label: 'Немає кроку', cls: 'bg-zinc-100 text-zinc-700 border-zinc-200' },
+} as const;
 ---
 
 <AppLayout title="Дашборд" activeNav="dashboard">
@@ -77,33 +93,60 @@ const topRegions = [...summary.regionStats].sort((a, b) => b.total - a.total).sl
 			href="/businesses?dueToday=1"
 			class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs transition hover:border-zinc-300"
 		>
-			<div class="text-xs font-medium text-zinc-500">Дзвінків на сьогодні</div>
+			<div class="text-xs font-medium text-zinc-500">На сьогодні / прострочено</div>
 			<div class="mt-1 text-2xl font-semibold tabular-nums text-amber-600">
 				{summary.dueTodayCount}
 			</div>
-			<div class="mt-1 text-xs text-zinc-400">Прострочені та «Передзвонити»</div>
+			<div class="mt-1 text-xs text-zinc-400">У роботі: {summary.activePipelineCount} проєктів</div>
 		</a>
 
 		<div class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
-			<div class="text-xs font-medium text-zinc-500">У роботі / КП</div>
+			<div class="text-xs font-medium text-zinc-500">Активний MRR ({summary.activeMrrCount})</div>
 			<div class="mt-1 text-2xl font-semibold tabular-nums text-indigo-600">
-				{summary.activePipelineCount}
+				{formatMultiCurrency(summary.mrrTotalUsd, summary.mrrTotalUah)}
 			</div>
-			<div class="mt-1 text-xs text-zinc-400">
-				Потенціал: {summary.pipelineAmount.toLocaleString('uk-UA')} ₴
-			</div>
+			<div class="mt-1 text-xs text-zinc-400">Регулярні платежі / міс</div>
 		</div>
 
 		<div class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
-			<div class="text-xs font-medium text-zinc-500">Клієнтів закрито</div>
+			<div class="text-xs font-medium text-zinc-500">Чистий прибуток</div>
 			<div class="mt-1 text-2xl font-semibold tabular-nums text-emerald-600">
-				{summary.wonCount}
+				{formatMultiCurrency(summary.netProfitUsd, summary.netProfitUah)}
 			</div>
-			<div class="mt-1 text-xs text-zinc-400">
-				Сума: {summary.wonAmount.toLocaleString('uk-UA')} ₴
-			</div>
+			<div class="mt-1 text-xs text-zinc-400">Оплачені 50/50 мінус витрати</div>
 		</div>
 	</section>
+
+	<!-- Alerts & reminders -->
+	{summary.alerts.length > 0 && (
+		<section class="mb-5 rounded-lg border border-amber-200 bg-white p-4 shadow-2xs">
+			<div class="mb-2.5 flex items-center justify-between">
+				<h2 class="text-sm font-semibold text-zinc-900">Алерти та нагадування</h2>
+				<span class="text-xs text-zinc-400">{summary.alerts.length} подій</span>
+			</div>
+			<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+				{summary.alerts.map((alert) => {
+					const badge = ALERT_BADGE_MAP[alert.kind];
+					return (
+						<a
+							href={`/businesses/${alert.businessId}`}
+							class="flex items-center justify-between gap-2 rounded-md border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs transition hover:border-zinc-300 hover:bg-zinc-100"
+						>
+							<div class="min-w-0">
+								<div class="truncate font-semibold text-zinc-900">{alert.businessName}</div>
+								<div class="truncate text-zinc-500">
+									{alert.detail}{alert.date ? ` · ${alert.date}` : ''}
+								</div>
+							</div>
+							<span class={`shrink-0 rounded border px-1.5 py-0.5 text-[11px] font-medium ${badge.cls}`}>
+								{badge.label}
+							</span>
+						</a>
+					);
+				})}
+			</div>
+		</section>
+	)}
 
 	<!-- Map + TODO split -->
 	<section class="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -277,8 +320,8 @@ const topRegions = [...summary.regionStats].sort((a, b) => b.total - a.total).sl
 	<section class="rounded-lg border border-zinc-200 bg-white shadow-2xs">
 		<div class="flex items-center justify-between border-b border-zinc-200 px-4 py-3">
 			<div>
-				<h2 class="text-sm font-semibold text-zinc-900">Черга обдзвону</h2>
-				<p class="text-xs text-zinc-400">Кому зателефонувати в першу чергу (фоллоу-апи, «Передзвонити», нові)</p>
+				<h2 class="text-sm font-semibold text-zinc-900">Черга обдзвону та найближчі кроки</h2>
+				<p class="text-xs text-zinc-400">Активні ліди й проєкти за датою нагадування</p>
 			</div>
 			<a href="/businesses" class="text-xs font-medium text-zinc-600 hover:text-zinc-900">
 				Усі бізнеси →
@@ -297,9 +340,9 @@ const topRegions = [...summary.regionStats].sort((a, b) => b.total - a.total).sl
 							<th class="px-4 py-2">Компанія</th>
 							<th class="px-3 py-2">Місто / Область</th>
 							<th class="px-3 py-2">Телефон</th>
-							<th class="px-3 py-2">Статус</th>
-							<th class="px-3 py-2">Наст. дзвінок</th>
-							<th class="px-3 py-2">Нотатка</th>
+							<th class="px-3 py-2">Етап</th>
+							<th class="px-3 py-2">Дата</th>
+							<th class="px-3 py-2">Наступний крок</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-zinc-100">
@@ -333,8 +376,8 @@ const topRegions = [...summary.regionStats].sort((a, b) => b.total - a.total).sl
 								<td class="px-3 py-2 text-xs tabular-nums text-zinc-600">
 									{biz.next_call_at || '—'}
 								</td>
-								<td class="max-w-[260px] truncate px-3 py-2 text-xs text-zinc-500" title={biz.note}>
-									{biz.note || '—'}
+								<td class="max-w-[280px] truncate px-3 py-2 text-xs text-zinc-600" title={biz.next_step || biz.note}>
+									{biz.next_step || biz.note || <span class="text-rose-500">Не вказано</span>}
 								</td>
 							</tr>
 						))}
@@ -373,7 +416,7 @@ const topRegions = [...summary.regionStats].sort((a, b) => b.total - a.total).sl
 			if (!regionBox || !regionTitle || !regionStats || !regionLink) return;
 
 			regionTitle.textContent = detail.name;
-			regionStats.textContent = `усього ${detail.total} · у роботі ${detail.active} · клієнтів ${detail.won}`;
+			regionStats.textContent = `усього ${detail.total} · у роботі ${detail.active} · MRR ${detail.won}`;
 			regionLink.href = `/businesses?region=${encodeURIComponent(detail.id)}`;
 			regionBox.classList.remove('hidden');
 			regionBox.classList.add('flex');

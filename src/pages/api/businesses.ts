@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { isBusinessStatus } from '../../lib/constants';
+import { isBusinessStatus, isCurrencyCode } from '../../lib/constants';
 import { createBusiness, listBusinesses } from '../../lib/db';
 import { jsonError, readJsonBody } from '../../lib/http';
 import { isValidRegion } from '../../lib/regions';
@@ -35,8 +35,10 @@ export const POST: APIRoute = async ({ request }) => {
 		phone: typeof data.phone === 'string' ? data.phone : '',
 		contact_person: typeof data.contact_person === 'string' ? data.contact_person : '',
 		website: typeof data.website === 'string' ? data.website : '',
-		status: isBusinessStatus(data.status) ? data.status : 'new',
+		status: isBusinessStatus(data.status) ? data.status : 'new_lead',
+		next_step: typeof data.next_step === 'string' ? data.next_step : '',
 		amount: Number.isFinite(parsedAmount) ? parsedAmount : 0,
+		currency: isCurrencyCode(data.currency) ? data.currency : 'USD',
 		next_call_at: typeof data.next_call_at === 'string' ? data.next_call_at : '',
 		note: typeof data.note === 'string' ? data.note : '',
 	});

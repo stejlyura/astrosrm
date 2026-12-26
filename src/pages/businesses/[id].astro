@@ -5,16 +5,30 @@ import {
 	BUSINESS_STATUS_BADGES,
 	BUSINESS_STATUS_LABELS,
 	CALL_OUTCOME_LABELS,
+	CURRENCIES,
+	CURRENCY_SYMBOLS,
+	EDIT_ROUNDS,
+	EDIT_ROUND_LABELS,
+	LAUNCH_CHECKLIST_ITEMS,
+	MRR_STATUSES,
+	MRR_STATUS_LABELS,
+	PAYMENT_STATUSES,
+	PAYMENT_STATUS_LABELS,
 	TODO_PRIORITY_LABELS,
+	UPSELL_MODULE_ITEMS,
+	UPSELL_STATUSES,
+	UPSELL_STATUS_LABELS,
 } from '../../lib/constants';
 import {
 	getBusinessById,
+	getTodayIsoDate,
 	listCallLogs,
 	listCallScripts,
 	listTodos,
 } from '../../lib/db';
 import { parsePositiveId } from '../../lib/http';
 import { normalizeLinkUrl, parseBusinessLinks } from '../../lib/links';
+import { parseLaunchChecklist, parseUpsellModules } from '../../lib/project-meta';
 import { getRegionName, UKRAINE_REGIONS } from '../../lib/regions';
 
 export const prerender = false;
@@ -37,6 +51,26 @@ const [callLogs, todos, scripts] = await Promise.all([
 
 const activeScript = scripts[0] ?? null;
 const initialLinks = parseBusinessLinks(business.website);
+const launchChecklist = parseLaunchChecklist(business.launch_checklist);
+const upsellModules = parseUpsellModules(business.upsell_modules);
+
+const today = getTodayIsoDate();
+const plus3Days = getTodayIsoDate(3);
+const plus14Days = getTodayIsoDate(14);
+
+const isMrrAlert =
+	business.mrr_status === 'active' &&
+	Boolean(business.mrr_next_date) &&
+	business.mrr_next_date <= plus3Days;
+const isDomainAlert = Boolean(business.domain_renew_at) && business.domain_renew_at <= plus14Days;
+const isActiveStage = business.status !== 'paused' && business.status !== 'lost';
+const isMissingNextStep = isActiveStage && (!business.next_step.trim() || !business.next_call_at.trim());
+
+const currencySymbol = CURRENCY_SYMBOLS[business.currency];
+const paidTotal =
+	(business.prepay_status === 'paid' ? business.prepay_amount : 0) +
+	(business.final_status === 'paid' ? business.final_amount : 0);
+const netProfit = paidTotal - business.expenses_amount;
 ---
 
 <AppLayout title={business.name} activeNav="businesses">
@@ -78,6 +112,16 @@ const initialLinks = parseBusinessLinks(business.website);
 				>
 					{BUSINESS_STATUS_LABELS[business.status]}
 				</span>
+				{isMrrAlert && (
+					<span class="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+						MRR оплата {business.mrr_next_date <= today ? 'сьогодні/прострочено' : `до ${business.mrr_next_date}`}
+					</span>
+				)}
+				{isDomainAlert && (
+					<span class="rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-800">
+						Домен до {business.domain_renew_at}
+					</span>
+				)}
 			</div>
 			<p class="mt-1 text-xs text-zinc-500">
 				{[
@@ -111,7 +155,85 @@ const initialLinks = parseBusinessLinks(business.website);
 	<div class="flex flex-col items-start gap-5 lg:flex-row">
 		<!-- Main vertical list (all business sections stacked down) -->
 		<div class="w-full min-w-0 flex-1 space-y-5">
-			<!-- 1. Editable full profile -->
+			<!-- 1. Funnel + Mandatory Next Step & Date -->
+			<form id="funnel-form" class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
+				<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+					<div class="flex items-center gap-2">
+						<h2 class="text-sm font-semibold text-zinc-900">Воронка та наступний крок</h2>
+						<span
+							id="next-step-warning"
+							class:list={[
+								'rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800',
+								{ hidden: !isMissingNextStep },
+							]}
+						>
+							Заповніть наступний крок і дату
+						</span>
+					</div>
+					<button
+						type="submit"
+						class="h-8 cursor-pointer rounded-md bg-zinc-900 px-3 text-xs font-medium text-white transition hover:bg-zinc-700"
+					>
+						Зберегти крок
+					</button>
+				</div>
+
+				<div class="grid grid-cols-1 gap-3 sm:grid-cols-12">
+					<div class="sm:col-span-4">
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Етап воронки</label>
+						<select
+							id="funnel-status-select"
+							name="status"
+							class="h-9 w-full rounded-md border border-zinc-300 bg-white px-2.5 text-sm font-medium focus:border-zinc-500 focus:outline-none"
+						>
+							{BUSINESS_STATUSES.map((st) => (
+								<option value={st} selected={business.status === st}>
+									{BUSINESS_STATUS_LABELS[st]}
+								</option>
+							))}
+						</select>
+					</div>
+
+					<div class="sm:col-span-5">
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Наступний крок *</label>
+						<input
+							id="funnel-next-step"
+							name="next_step"
+							type="text"
+							value={business.next_step}
+							placeholder="Напр.: Уточнити після запуску реклами..."
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div class="sm:col-span-3">
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Дата нагадування *</label>
+						<input
+							id="funnel-next-date"
+							name="next_call_at"
+							type="date"
+							value={business.next_call_at}
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm tabular-nums focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div
+						id="status-reason-wrap"
+						class:list={['sm:col-span-12', { hidden: business.status !== 'paused' && business.status !== 'lost' }]}
+					>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Причина паузи / відмови</label>
+						<input
+							name="status_reason"
+							type="text"
+							value={business.status_reason}
+							placeholder="Чому пауза або відмова (дорого, не на часі, обрали інших)..."
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+				</div>
+			</form>
+
+			<!-- 2. Editable basic details + Links -->
 			<form id="business-form" class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
 				<div class="mb-3 flex items-center justify-between">
 					<h2 class="text-sm font-semibold text-zinc-900">Дані бізнесу</h2>
@@ -119,7 +241,7 @@ const initialLinks = parseBusinessLinks(business.website);
 						type="submit"
 						class="h-8 cursor-pointer rounded-md bg-zinc-900 px-3 text-xs font-medium text-white transition hover:bg-zinc-700"
 					>
-						Зберегти
+						Зберегти дані
 					</button>
 				</div>
 
@@ -204,40 +326,6 @@ const initialLinks = parseBusinessLinks(business.website);
 						/>
 					</div>
 
-					<div>
-						<label class="mb-1 block text-xs font-medium text-zinc-500">Статус</label>
-						<select
-							name="status"
-							class="h-9 w-full rounded-md border border-zinc-300 bg-white px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
-						>
-							{BUSINESS_STATUSES.map((st) => (
-								<option value={st} selected={business.status === st}>
-									{BUSINESS_STATUS_LABELS[st]}
-								</option>
-							))}
-						</select>
-					</div>
-
-					<div>
-						<label class="mb-1 block text-xs font-medium text-zinc-500">Потенційний чек (₴)</label>
-						<input
-							name="amount"
-							type="number"
-							value={business.amount}
-							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm tabular-nums focus:border-zinc-500 focus:outline-none"
-						/>
-					</div>
-
-					<div>
-						<label class="mb-1 block text-xs font-medium text-zinc-500">Дата наступного дзвінка</label>
-						<input
-							name="next_call_at"
-							type="date"
-							value={business.next_call_at}
-							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm tabular-nums focus:border-zinc-500 focus:outline-none"
-						/>
-					</div>
-
 					<div class="sm:col-span-2">
 						<label class="mb-1 block text-xs font-medium text-zinc-500">Посилання</label>
 						<input id="website-hidden-input" name="website" type="hidden" value={JSON.stringify(initialLinks)} />
@@ -300,52 +388,390 @@ const initialLinks = parseBusinessLinks(business.website);
 						<label class="mb-1 block text-xs font-medium text-zinc-500">Загальна нотатка / деталі</label>
 						<textarea
 							name="note"
-							rows="3"
+							rows="2"
 							class="w-full rounded-md border border-zinc-300 p-2.5 text-sm focus:border-zinc-500 focus:outline-none"
 						>{business.note}</textarea>
 					</div>
 				</div>
 			</form>
 
-			<!-- 2. Quick call outcome logger + history -->
+			<!-- 3. Project Finances (50/50 + MRR + Expenses + Net Profit) -->
+			<form id="finance-form" class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
+				<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+					<div class="flex flex-wrap items-center gap-3">
+						<h2 class="text-sm font-semibold text-zinc-900">Фінанси проєкту</h2>
+						<span class="rounded bg-emerald-50 px-2 py-0.5 text-xs font-medium tabular-nums text-emerald-700">
+							Чистий прибуток: <strong id="net-profit-preview">{currencySymbol}{netProfit.toLocaleString('uk-UA')}</strong>
+						</span>
+					</div>
+					<div class="flex items-center gap-2">
+						<select
+							id="currency-select"
+							name="currency"
+							class="h-8 rounded-md border border-zinc-300 bg-white px-2 text-xs font-medium focus:border-zinc-500 focus:outline-none"
+						>
+							{CURRENCIES.map((cur) => (
+								<option value={cur} selected={business.currency === cur}>
+									{cur} ({CURRENCY_SYMBOLS[cur]})
+								</option>
+							))}
+						</select>
+						<button
+							type="submit"
+							class="h-8 cursor-pointer rounded-md bg-zinc-900 px-3 text-xs font-medium text-white transition hover:bg-zinc-700"
+						>
+							Зберегти фінанси
+						</button>
+					</div>
+				</div>
+
+				<div class="grid grid-cols-1 gap-3 sm:grid-cols-12">
+					<div class="sm:col-span-4">
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Загальний бюджет</label>
+						<input
+							name="amount"
+							type="number"
+							value={business.amount}
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm tabular-nums focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div class="sm:col-span-4">
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Свої витрати (дизайн, шаблон, домен)</label>
+						<input
+							id="expenses-amount"
+							name="expenses_amount"
+							type="number"
+							value={business.expenses_amount}
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm tabular-nums focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div class="sm:col-span-4">
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Коментар витрат</label>
+						<input
+							name="expenses_note"
+							type="text"
+							value={business.expenses_note}
+							placeholder="Домен $12, дизайн $30..."
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<!-- Check 1: Prepay 50% -->
+					<div class="rounded-md border border-zinc-200 bg-zinc-50/60 p-3 sm:col-span-6">
+						<div class="mb-2 text-xs font-semibold text-zinc-700">Чек 1 — Передоплата 50%</div>
+						<div class="grid grid-cols-3 gap-2">
+							<input
+								id="prepay-amount"
+								name="prepay_amount"
+								type="number"
+								value={business.prepay_amount}
+								placeholder="Сума"
+								class="h-8 rounded border border-zinc-300 bg-white px-2 text-xs tabular-nums focus:border-zinc-500 focus:outline-none"
+							/>
+							<input
+								name="prepay_date"
+								type="date"
+								value={business.prepay_date}
+								class="h-8 rounded border border-zinc-300 bg-white px-1.5 text-xs tabular-nums focus:border-zinc-500 focus:outline-none"
+							/>
+							<select
+								id="prepay-status"
+								name="prepay_status"
+								class="h-8 rounded border border-zinc-300 bg-white px-1.5 text-xs focus:border-zinc-500 focus:outline-none"
+							>
+								{PAYMENT_STATUSES.map((st) => (
+									<option value={st} selected={business.prepay_status === st}>
+										{PAYMENT_STATUS_LABELS[st]}
+									</option>
+								))}
+							</select>
+						</div>
+					</div>
+
+					<!-- Check 2: Final 50% -->
+					<div class="rounded-md border border-zinc-200 bg-zinc-50/60 p-3 sm:col-span-6">
+						<div class="mb-2 text-xs font-semibold text-zinc-700">Чек 2 — Фінал 50%</div>
+						<div class="grid grid-cols-3 gap-2">
+							<input
+								id="final-amount"
+								name="final_amount"
+								type="number"
+								value={business.final_amount}
+								placeholder="Сума"
+								class="h-8 rounded border border-zinc-300 bg-white px-2 text-xs tabular-nums focus:border-zinc-500 focus:outline-none"
+							/>
+							<input
+								name="final_date"
+								type="date"
+								value={business.final_date}
+								class="h-8 rounded border border-zinc-300 bg-white px-1.5 text-xs tabular-nums focus:border-zinc-500 focus:outline-none"
+							/>
+							<select
+								id="final-status"
+								name="final_status"
+								class="h-8 rounded border border-zinc-300 bg-white px-1.5 text-xs focus:border-zinc-500 focus:outline-none"
+							>
+								{PAYMENT_STATUSES.map((st) => (
+									<option value={st} selected={business.final_status === st}>
+										{PAYMENT_STATUS_LABELS[st]}
+									</option>
+								))}
+							</select>
+						</div>
+					</div>
+
+					<!-- MRR subscription -->
+					<div class="rounded-md border border-zinc-200 bg-zinc-50/60 p-3 sm:col-span-12">
+						<div class="mb-2 flex items-center justify-between">
+							<span class="text-xs font-semibold text-zinc-700">Регулярний платіж (MRR — ведення реклами / підтримка)</span>
+							{isMrrAlert && (
+								<span class="text-[11px] font-medium text-amber-700">Наближається дата оплати!</span>
+							)}
+						</div>
+						<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+							<input
+								name="mrr_amount"
+								type="number"
+								value={business.mrr_amount}
+								placeholder="Сума / міс (напр. 200)"
+								class="h-8 rounded border border-zinc-300 bg-white px-2 text-xs tabular-nums focus:border-zinc-500 focus:outline-none"
+							/>
+							<input
+								name="mrr_next_date"
+								type="date"
+								value={business.mrr_next_date}
+								title="Дата наступного платежу"
+								class="h-8 rounded border border-zinc-300 bg-white px-2 text-xs tabular-nums focus:border-zinc-500 focus:outline-none"
+							/>
+							<select
+								name="mrr_status"
+								class="h-8 rounded border border-zinc-300 bg-white px-2 text-xs focus:border-zinc-500 focus:outline-none"
+							>
+								{MRR_STATUSES.map((st) => (
+									<option value={st} selected={business.mrr_status === st}>
+										{MRR_STATUS_LABELS[st]}
+									</option>
+								))}
+							</select>
+						</div>
+					</div>
+				</div>
+			</form>
+
+			<!-- 4. Edit rounds & Launch Checklist -->
 			<section class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
-				<h2 class="mb-3 text-sm font-semibold text-zinc-900">Зафіксувати дзвінок</h2>
+				<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+					<h2 class="text-sm font-semibold text-zinc-900">Кола правок і чек-лист запуску</h2>
+
+					<div id="edit-round-buttons" class="inline-flex rounded-md border border-zinc-200 bg-zinc-50 p-0.5">
+						{EDIT_ROUNDS.map((round) => (
+							<button
+								type="button"
+								data-edit-round={round}
+								class:list={[
+									'cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition',
+									business.edit_round === round
+										? 'bg-zinc-900 text-white'
+										: 'text-zinc-600 hover:text-zinc-900',
+								]}
+							>
+								{EDIT_ROUND_LABELS[round]}
+							</button>
+						))}
+					</div>
+				</div>
+
+				<div id="launch-checklist-grid" class="grid grid-cols-1 gap-2 sm:grid-cols-5">
+					{LAUNCH_CHECKLIST_ITEMS.map((item) => (
+						<label class="flex cursor-pointer items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50/60 px-2.5 py-2 text-xs text-zinc-700 transition hover:border-zinc-300">
+							<input
+								type="checkbox"
+								data-checklist-key={item.key}
+								checked={launchChecklist[item.key]}
+								class="h-4 w-4 shrink-0 cursor-pointer accent-zinc-900"
+							/>
+							<span>{item.label}</span>
+						</label>
+					))}
+				</div>
+			</section>
+
+			<!-- 5. Infrastructure Passport -->
+			<form id="infra-form" class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
+				<div class="mb-3 flex items-center justify-between">
+					<h2 class="text-sm font-semibold text-zinc-900">Паспорт інфраструктури проєкту</h2>
+					<button
+						type="submit"
+						class="h-8 cursor-pointer rounded-md bg-zinc-900 px-3 text-xs font-medium text-white transition hover:bg-zinc-700"
+					>
+						Зберегти паспорт
+					</button>
+				</div>
+
+				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">GitHub-репозиторій</label>
+						<div class="flex gap-1.5">
+							<input
+								name="infra_repo_url"
+								type="text"
+								value={business.infra_repo_url}
+								placeholder="https://github.com/..."
+								class="h-9 min-w-0 flex-1 rounded-md border border-zinc-300 px-2.5 text-xs focus:border-zinc-500 focus:outline-none"
+							/>
+							{business.infra_repo_url && (
+								<a href={normalizeLinkUrl(business.infra_repo_url)} target="_blank" rel="noopener noreferrer" class="inline-flex h-9 items-center rounded-md border border-zinc-300 px-2.5 text-xs text-zinc-700 hover:bg-zinc-50">↗</a>
+							)}
+						</div>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Prod URL</label>
+						<div class="flex gap-1.5">
+							<input
+								name="infra_prod_url"
+								type="text"
+								value={business.infra_prod_url}
+								placeholder="https://client.com"
+								class="h-9 min-w-0 flex-1 rounded-md border border-zinc-300 px-2.5 text-xs focus:border-zinc-500 focus:outline-none"
+							/>
+							{business.infra_prod_url && (
+								<a href={normalizeLinkUrl(business.infra_prod_url)} target="_blank" rel="noopener noreferrer" class="inline-flex h-9 items-center rounded-md border border-zinc-300 px-2.5 text-xs text-zinc-700 hover:bg-zinc-50">↗</a>
+							)}
+						</div>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Staging / тестовий URL</label>
+						<div class="flex gap-1.5">
+							<input
+								name="infra_staging_url"
+								type="text"
+								value={business.infra_staging_url}
+								placeholder="https://*.workers.dev / vercel.app"
+								class="h-9 min-w-0 flex-1 rounded-md border border-zinc-300 px-2.5 text-xs focus:border-zinc-500 focus:outline-none"
+							/>
+							{business.infra_staging_url && (
+								<a href={normalizeLinkUrl(business.infra_staging_url)} target="_blank" rel="noopener noreferrer" class="inline-flex h-9 items-center rounded-md border border-zinc-300 px-2.5 text-xs text-zinc-700 hover:bg-zinc-50">↗</a>
+							)}
+						</div>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Де лежить / чиї акаунти</label>
+						<input
+							name="infra_hosting"
+							type="text"
+							value={business.infra_hosting}
+							placeholder="Cloudflare (мій акаунт), Vercel (клієнта)..."
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-xs focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">
+							Дата продовження домену {isDomainAlert && <span class="text-rose-600">(≤ 14 днів!)</span>}
+						</label>
+						<input
+							name="domain_renew_at"
+							type="date"
+							value={business.domain_renew_at}
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-xs tabular-nums focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Рекламні кабінети / CRM / ФОП-ліміти</label>
+						<input
+							name="infra_notes"
+							type="text"
+							value={business.infra_notes}
+							placeholder="Meta Ads ID, Google Ads, CRM клієнта..."
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-xs focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+				</div>
+			</form>
+
+			<!-- 6. Upsell Matrix (4 modules) -->
+			<section class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
+				<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<h2 class="text-sm font-semibold text-zinc-900">Карта апселів (4 модулі)</h2>
+						<p class="text-xs text-zinc-400">Що вже куплено, а що можна допродати пізніше</p>
+					</div>
+					<button
+						id="upsell-remind-btn"
+						type="button"
+						class="h-8 cursor-pointer rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100"
+					>
+						+ Нагадати допродаж через 30 днів
+					</button>
+				</div>
+
+				<div id="upsell-grid" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+					{UPSELL_MODULE_ITEMS.map((mod) => (
+						<div class="rounded-md border border-zinc-200 bg-zinc-50/60 p-2.5">
+							<div class="mb-1.5 text-xs font-semibold text-zinc-800">{mod.label}</div>
+							<select
+								data-upsell-key={mod.key}
+								class="h-8 w-full cursor-pointer rounded border border-zinc-300 bg-white px-2 text-xs focus:border-zinc-500 focus:outline-none"
+							>
+								{UPSELL_STATUSES.map((st) => (
+									<option value={st} selected={upsellModules[mod.key] === st}>
+										{UPSELL_STATUS_LABELS[st]}
+									</option>
+								))}
+							</select>
+						</div>
+					))}
+				</div>
+			</section>
+
+			<!-- 7. Quick call outcome logger + history -->
+			<section class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
+				<h2 class="mb-3 text-sm font-semibold text-zinc-900">Зафіксувати дзвінок / контакт</h2>
 
 				<div class="space-y-2.5 rounded-md border border-zinc-200 bg-zinc-50/70 p-3">
 					<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
 						<input
 							id="call-summary"
 							type="text"
-							placeholder="Підсумок розмови: домовились про дзвінок, просили КП..."
+							placeholder="Підсумок розмови: домовились про розбір, виставили рахунок..."
 							class="h-9 rounded-md border border-zinc-300 bg-white px-2.5 text-sm focus:border-zinc-500 focus:outline-none sm:col-span-2"
 						/>
 						<input
 							id="call-next-date"
 							type="date"
 							value={business.next_call_at}
-							title="Дата наступного дзвінка"
+							title="Дата наступного контакту"
 							class="h-9 rounded-md border border-zinc-300 bg-white px-2 text-xs tabular-nums focus:border-zinc-500 focus:outline-none"
 						/>
 					</div>
 
 					<div id="call-outcome-buttons" class="flex flex-wrap gap-1.5">
-						<button type="button" data-outcome="no_answer" class="cursor-pointer rounded border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100">
-							Не додзвонився
+						<button type="button" data-outcome="discovery" class="cursor-pointer rounded border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-800 hover:bg-indigo-100">
+							Розбір 20 хв
 						</button>
-						<button type="button" data-outcome="callback" class="cursor-pointer rounded border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100">
-							Передзвонити
+						<button type="button" data-outcome="invoice_50" class="cursor-pointer rounded border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100">
+							Рахунок 50%
 						</button>
-						<button type="button" data-outcome="interested" class="cursor-pointer rounded border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-800 hover:bg-indigo-100">
-							Є цікавість
+						<button type="button" data-outcome="in_progress" class="cursor-pointer rounded border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100">
+							У роботі
 						</button>
-						<button type="button" data-outcome="proposal" class="cursor-pointer rounded border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-800 hover:bg-violet-100">
-							Надіслав КП
+						<button type="button" data-outcome="staging_edits" class="cursor-pointer rounded border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-800 hover:bg-violet-100">
+							Тест / правки
 						</button>
-						<button type="button" data-outcome="won" class="cursor-pointer rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100">
-							Став клієнтом
+						<button type="button" data-outcome="active_mrr" class="cursor-pointer rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100">
+							Запущено (MRR)
 						</button>
 						<button type="button" data-outcome="lost" class="cursor-pointer rounded border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-800 hover:bg-rose-100">
 							Відмова
+						</button>
+						<button type="button" data-outcome="note" class="cursor-pointer rounded border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100">
+							Нотатка
 						</button>
 					</div>
 				</div>
@@ -374,7 +800,7 @@ const initialLinks = parseBusinessLinks(business.website);
 				</div>
 			</section>
 
-			<!-- 3. Business TODOs (stacked down in list) -->
+			<!-- 8. Business TODOs -->
 			<section class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
 				<h2 class="mb-3 text-sm font-semibold text-zinc-900">TODO по цьому бізнесу</h2>
 
@@ -501,10 +927,20 @@ const initialLinks = parseBusinessLinks(business.website);
 		</aside>
 	</div>
 
-	<script define:vars={{ businessId: business.id, allScripts: scripts, initialLinksData: initialLinks }}>
+	<script
+		define:vars={{
+			businessId: business.id,
+			allScripts: scripts,
+			initialLinksData: initialLinks,
+			initialChecklistData: launchChecklist,
+			initialUpsellData: upsellModules,
+		}}
+	>
 		window.__CRM_BUSINESS_ID__ = businessId;
 		window.__CRM_ALL_SCRIPTS__ = allScripts;
 		window.__CRM_INITIAL_LINKS__ = initialLinksData;
+		window.__CRM_CHECKLIST__ = initialChecklistData;
+		window.__CRM_UPSELL__ = initialUpsellData;
 	</script>
 
 	<script>
@@ -512,8 +948,17 @@ const initialLinks = parseBusinessLinks(business.website);
 			BUSINESS_STATUS_BADGES,
 			BUSINESS_STATUS_LABELS,
 			CALL_OUTCOME_LABELS,
+			CURRENCY_SYMBOLS,
+			UPSELL_MODULE_ITEMS,
 			type BusinessStatus,
 			type CallOutcome,
+			type CurrencyCode,
+			type EditRound,
+			type LaunchChecklist,
+			type LaunchChecklistKey,
+			type UpsellModules,
+			type UpsellModuleKey,
+			type UpsellModuleStatus,
 		} from '../../lib/constants';
 		import { normalizeLinkUrl, type BusinessLink } from '../../lib/links';
 
@@ -524,12 +969,25 @@ const initialLinks = parseBusinessLinks(business.website);
 			content: string;
 		}
 
-		const businessId = (window as unknown as { __CRM_BUSINESS_ID__: number }).__CRM_BUSINESS_ID__;
-		const allScripts = (window as unknown as { __CRM_ALL_SCRIPTS__: CallScriptItem[] }).__CRM_ALL_SCRIPTS__ ?? [];
-		const currentLinks: BusinessLink[] = [
-			...((window as unknown as { __CRM_INITIAL_LINKS__: BusinessLink[] }).__CRM_INITIAL_LINKS__ ?? []),
-		];
+		const win = window as unknown as {
+			__CRM_BUSINESS_ID__: number;
+			__CRM_ALL_SCRIPTS__: CallScriptItem[];
+			__CRM_INITIAL_LINKS__: BusinessLink[];
+			__CRM_CHECKLIST__: LaunchChecklist;
+			__CRM_UPSELL__: UpsellModules;
+		};
+
+		const businessId = win.__CRM_BUSINESS_ID__;
+		const allScripts = win.__CRM_ALL_SCRIPTS__ ?? [];
+		const currentLinks: BusinessLink[] = [...(win.__CRM_INITIAL_LINKS__ ?? [])];
+		const checklistState: LaunchChecklist = { ...win.__CRM_CHECKLIST__ };
+		const upsellState: UpsellModules = { ...win.__CRM_UPSELL__ };
+
 		const globalStatus = document.getElementById('global-status') as HTMLSpanElement;
+		const headerName = document.getElementById('header-biz-name') as HTMLElement;
+		const headerBadge = document.getElementById('header-status-badge') as HTMLElement;
+		const headerCalls = document.getElementById('header-calls-count') as HTMLElement;
+		const headerUpdated = document.getElementById('header-updated-at') as HTMLElement;
 
 		function setGlobalStatus(text: string, isError = false): void {
 			globalStatus.textContent = text;
@@ -541,7 +999,26 @@ const initialLinks = parseBusinessLinks(business.website);
 			}
 		}
 
-		// Collapsible right script panel + selector
+		async function patchBusiness(payload: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+			setGlobalStatus('Збереження...');
+			const res = await fetch(`/api/businesses/${businessId}`, {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(payload),
+			});
+			if (!res.ok) {
+				setGlobalStatus('Помилка збереження', true);
+				return null;
+			}
+			const updated = (await res.json()) as Record<string, unknown>;
+			if (typeof updated.updated_at === 'string') {
+				headerUpdated.textContent = updated.updated_at.slice(0, 16);
+			}
+			setGlobalStatus('Збережено');
+			return updated;
+		}
+
+		// Collapsible right script panel
 		const scriptPanel = document.getElementById('script-panel');
 		const collapseBtn = document.getElementById('script-collapse-btn');
 		const expandBtn = document.getElementById('script-expand-btn');
@@ -578,7 +1055,58 @@ const initialLinks = parseBusinessLinks(business.website);
 			}
 		});
 
-		// Links (+ add / remove)
+		// 1. Funnel & Next Step form
+		const funnelForm = document.getElementById('funnel-form') as HTMLFormElement;
+		const funnelStatusSelect = document.getElementById('funnel-status-select') as HTMLSelectElement;
+		const funnelNextStep = document.getElementById('funnel-next-step') as HTMLInputElement;
+		const funnelNextDate = document.getElementById('funnel-next-date') as HTMLInputElement;
+		const nextStepWarning = document.getElementById('next-step-warning') as HTMLElement;
+		const statusReasonWrap = document.getElementById('status-reason-wrap') as HTMLElement;
+
+		function refreshFunnelWarnings(): void {
+			const st = funnelStatusSelect.value as BusinessStatus;
+			const inactive = st === 'paused' || st === 'lost';
+			statusReasonWrap.classList.toggle('hidden', !inactive);
+			const missing = !inactive && (!funnelNextStep.value.trim() || !funnelNextDate.value.trim());
+			nextStepWarning.classList.toggle('hidden', !missing);
+		}
+
+		funnelStatusSelect.addEventListener('change', refreshFunnelWarnings);
+		funnelNextStep.addEventListener('input', refreshFunnelWarnings);
+		funnelNextDate.addEventListener('change', refreshFunnelWarnings);
+
+		funnelForm.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const st = funnelStatusSelect.value as BusinessStatus;
+			if (st !== 'paused' && st !== 'lost') {
+				if (!funnelNextStep.value.trim()) {
+					funnelNextStep.focus();
+					setGlobalStatus('Вкажіть наступний крок', true);
+					return;
+				}
+				if (!funnelNextDate.value.trim()) {
+					funnelNextDate.focus();
+					setGlobalStatus('Вкажіть дату нагадування', true);
+					return;
+				}
+			}
+
+			const fd = new FormData(funnelForm);
+			const updated = await patchBusiness({
+				status: st,
+				next_step: String(fd.get('next_step') ?? ''),
+				next_call_at: String(fd.get('next_call_at') ?? ''),
+				status_reason: String(fd.get('status_reason') ?? ''),
+			});
+			if (!updated) return;
+
+			const nextStatus = updated.status as BusinessStatus;
+			headerBadge.textContent = BUSINESS_STATUS_LABELS[nextStatus];
+			headerBadge.className = `inline-block rounded border px-2 py-0.5 text-xs font-medium ${BUSINESS_STATUS_BADGES[nextStatus]}`;
+			refreshFunnelWarnings();
+		});
+
+		// 2. Basic details + Links
 		const linksList = document.getElementById('links-list') as HTMLUListElement;
 		const websiteHiddenInput = document.getElementById('website-hidden-input') as HTMLInputElement;
 		const newLinkLabel = document.getElementById('new-link-label') as HTMLInputElement;
@@ -623,20 +1151,6 @@ const initialLinks = parseBusinessLinks(business.website);
 			);
 		}
 
-		async function persistLinks(): Promise<void> {
-			setGlobalStatus('Збереження...');
-			const res = await fetch(`/api/businesses/${businessId}`, {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ website: JSON.stringify(currentLinks) }),
-			});
-			if (!res.ok) {
-				setGlobalStatus('Помилка збереження', true);
-				return;
-			}
-			setGlobalStatus('Збережено');
-		}
-
 		async function handleAddLink(): Promise<void> {
 			const url = newLinkUrl.value.trim();
 			if (!url) {
@@ -649,13 +1163,10 @@ const initialLinks = parseBusinessLinks(business.website);
 			newLinkUrl.value = '';
 			renderLinks();
 			newLinkLabel.focus();
-			await persistLinks();
+			await patchBusiness({ website: JSON.stringify(currentLinks) });
 		}
 
-		addLinkBtn.addEventListener('click', () => {
-			void handleAddLink();
-		});
-
+		addLinkBtn.addEventListener('click', () => void handleAddLink());
 		[newLinkLabel, newLinkUrl].forEach((input) => {
 			input.addEventListener('keydown', (event) => {
 				if (event.key === 'Enter') {
@@ -674,57 +1185,151 @@ const initialLinks = parseBusinessLinks(business.website);
 			if (!Number.isInteger(index) || index < 0 || index >= currentLinks.length) return;
 			currentLinks.splice(index, 1);
 			renderLinks();
-			await persistLinks();
+			await patchBusiness({ website: JSON.stringify(currentLinks) });
 		});
 
-		// Profile form save
-		const form = document.getElementById('business-form') as HTMLFormElement;
-		const headerName = document.getElementById('header-biz-name') as HTMLElement;
-		const headerBadge = document.getElementById('header-status-badge') as HTMLElement;
-		const headerCalls = document.getElementById('header-calls-count') as HTMLElement;
-		const headerUpdated = document.getElementById('header-updated-at') as HTMLElement;
-
-		form.addEventListener('submit', async (event) => {
+		const businessForm = document.getElementById('business-form') as HTMLFormElement;
+		businessForm.addEventListener('submit', async (event) => {
 			event.preventDefault();
-			const formData = new FormData(form);
-			const payload = {
-				name: String(formData.get('name') ?? ''),
-				category: String(formData.get('category') ?? ''),
-				region: String(formData.get('region') ?? ''),
-				city: String(formData.get('city') ?? ''),
-				address: String(formData.get('address') ?? ''),
-				phone: String(formData.get('phone') ?? ''),
-				contact_person: String(formData.get('contact_person') ?? ''),
-				website: String(formData.get('website') ?? ''),
-				status: String(formData.get('status') ?? 'new'),
-				amount: Number(formData.get('amount') ?? 0),
-				next_call_at: String(formData.get('next_call_at') ?? ''),
-				note: String(formData.get('note') ?? ''),
-			};
+			const fd = new FormData(businessForm);
+			const updated = await patchBusiness({
+				name: String(fd.get('name') ?? ''),
+				category: String(fd.get('category') ?? ''),
+				region: String(fd.get('region') ?? ''),
+				city: String(fd.get('city') ?? ''),
+				address: String(fd.get('address') ?? ''),
+				phone: String(fd.get('phone') ?? ''),
+				contact_person: String(fd.get('contact_person') ?? ''),
+				website: String(fd.get('website') ?? ''),
+				note: String(fd.get('note') ?? ''),
+			});
+			if (updated && typeof updated.name === 'string') {
+				headerName.textContent = updated.name;
+			}
+		});
 
-			setGlobalStatus('Збереження...');
-			const res = await fetch(`/api/businesses/${businessId}`, {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(payload),
+		// 3. Finance form & live Net Profit preview
+		const financeForm = document.getElementById('finance-form') as HTMLFormElement;
+		const currencySelect = document.getElementById('currency-select') as HTMLSelectElement;
+		const prepayAmountInput = document.getElementById('prepay-amount') as HTMLInputElement;
+		const prepayStatusSelect = document.getElementById('prepay-status') as HTMLSelectElement;
+		const finalAmountInput = document.getElementById('final-amount') as HTMLInputElement;
+		const finalStatusSelect = document.getElementById('final-status') as HTMLSelectElement;
+		const expensesAmountInput = document.getElementById('expenses-amount') as HTMLInputElement;
+		const netProfitPreview = document.getElementById('net-profit-preview') as HTMLElement;
+
+		function updateNetProfitPreview(): void {
+			const sym = CURRENCY_SYMBOLS[currencySelect.value as CurrencyCode] ?? '$';
+			const prepay = prepayStatusSelect.value === 'paid' ? Number(prepayAmountInput.value || 0) : 0;
+			const finalPay = finalStatusSelect.value === 'paid' ? Number(finalAmountInput.value || 0) : 0;
+			const expenses = Number(expensesAmountInput.value || 0);
+			const profit = prepay + finalPay - expenses;
+			netProfitPreview.textContent = `${sym}${profit.toLocaleString('uk-UA')}`;
+		}
+
+		[currencySelect, prepayAmountInput, prepayStatusSelect, finalAmountInput, finalStatusSelect, expensesAmountInput].forEach(
+			(el) => el.addEventListener('input', updateNetProfitPreview),
+		);
+
+		financeForm.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const fd = new FormData(financeForm);
+			await patchBusiness({
+				currency: String(fd.get('currency') ?? 'USD'),
+				amount: Number(fd.get('amount') ?? 0),
+				expenses_amount: Number(fd.get('expenses_amount') ?? 0),
+				expenses_note: String(fd.get('expenses_note') ?? ''),
+				prepay_amount: Number(fd.get('prepay_amount') ?? 0),
+				prepay_date: String(fd.get('prepay_date') ?? ''),
+				prepay_status: String(fd.get('prepay_status') ?? 'waiting'),
+				final_amount: Number(fd.get('final_amount') ?? 0),
+				final_date: String(fd.get('final_date') ?? ''),
+				final_status: String(fd.get('final_status') ?? 'waiting'),
+				mrr_amount: Number(fd.get('mrr_amount') ?? 0),
+				mrr_next_date: String(fd.get('mrr_next_date') ?? ''),
+				mrr_status: String(fd.get('mrr_status') ?? 'none'),
+			});
+			updateNetProfitPreview();
+		});
+
+		// 4. Edit rounds & Launch checklist
+		const editRoundButtons = document.getElementById('edit-round-buttons');
+		editRoundButtons?.addEventListener('click', async (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLButtonElement)) return;
+			const round = target.dataset.editRound as EditRound | undefined;
+			if (!round) return;
+
+			editRoundButtons.querySelectorAll('button').forEach((btn) => {
+				const active = btn === target;
+				btn.className = active
+					? 'cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition bg-zinc-900 text-white'
+					: 'cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition text-zinc-600 hover:text-zinc-900';
 			});
 
-			if (!res.ok) {
-				setGlobalStatus('Помилка збереження', true);
-				return;
-			}
+			await patchBusiness({ edit_round: round });
+		});
 
-			const updated = (await res.json()) as {
-				name: string;
-				status: BusinessStatus;
-				calls_count: number;
-				updated_at: string;
-			};
-			headerName.textContent = updated.name;
-			headerBadge.textContent = BUSINESS_STATUS_LABELS[updated.status];
-			headerBadge.className = `inline-block rounded border px-2 py-0.5 text-xs font-medium ${BUSINESS_STATUS_BADGES[updated.status]}`;
-			headerUpdated.textContent = updated.updated_at.slice(0, 16);
-			setGlobalStatus('Збережено');
+		const checklistGrid = document.getElementById('launch-checklist-grid');
+		checklistGrid?.addEventListener('change', async (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLInputElement)) return;
+			const key = target.dataset.checklistKey as LaunchChecklistKey | undefined;
+			if (!key) return;
+			checklistState[key] = target.checked;
+			await patchBusiness({ launch_checklist: JSON.stringify(checklistState) });
+		});
+
+		// 5. Infrastructure Passport
+		const infraForm = document.getElementById('infra-form') as HTMLFormElement;
+		infraForm.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const fd = new FormData(infraForm);
+			await patchBusiness({
+				infra_repo_url: String(fd.get('infra_repo_url') ?? ''),
+				infra_prod_url: String(fd.get('infra_prod_url') ?? ''),
+				infra_staging_url: String(fd.get('infra_staging_url') ?? ''),
+				infra_hosting: String(fd.get('infra_hosting') ?? ''),
+				domain_renew_at: String(fd.get('domain_renew_at') ?? ''),
+				infra_notes: String(fd.get('infra_notes') ?? ''),
+			});
+		});
+
+		// 6. Upsell Matrix + 30-day reminder button
+		const upsellGrid = document.getElementById('upsell-grid');
+		const upsellRemindBtn = document.getElementById('upsell-remind-btn');
+
+		upsellGrid?.addEventListener('change', async (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLSelectElement)) return;
+			const key = target.dataset.upsellKey as UpsellModuleKey | undefined;
+			if (!key) return;
+			upsellState[key] = target.value as UpsellModuleStatus;
+			await patchBusiness({ upsell_modules: JSON.stringify(upsellState) });
+		});
+
+		upsellRemindBtn?.addEventListener('click', async () => {
+			const unbought = UPSELL_MODULE_ITEMS.filter((m) => upsellState[m.key] === 'none').map((m) => m.label);
+			const targetText = unbought.length > 0 ? unbought.join(', ') : 'додаткові модулі';
+			const dueDate = new Date();
+			dueDate.setUTCDate(dueDate.getUTCDate() + 30);
+			const dueIso = dueDate.toISOString().slice(0, 10);
+
+			const res = await fetch('/api/todos', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					business_id: businessId,
+					title: `Запропонувати апсел: ${targetText}`,
+					due_date: dueIso,
+					priority: 'normal',
+				}),
+			});
+			if (res.ok) {
+				const created = (await res.json()) as { id: number; title: string; due_date: string; priority: string };
+				appendTodoRow(created);
+				setGlobalStatus(`Нагадування створено на ${dueIso}`);
+			}
 		});
 
 		// Delete business
@@ -737,7 +1342,7 @@ const initialLinks = parseBusinessLinks(business.website);
 			}
 		});
 
-		// Quick call outcome logging
+		// 7. Quick call outcome logging
 		const callSummary = document.getElementById('call-summary') as HTMLInputElement;
 		const callNextDate = document.getElementById('call-next-date') as HTMLInputElement;
 		const callButtons = document.getElementById('call-outcome-buttons');
@@ -806,17 +1411,16 @@ const initialLinks = parseBusinessLinks(business.website);
 			headerBadge.textContent = BUSINESS_STATUS_LABELS[result.business.status];
 			headerBadge.className = `inline-block rounded border px-2 py-0.5 text-xs font-medium ${BUSINESS_STATUS_BADGES[result.business.status]}`;
 
-			const statusSelect = form.querySelector<HTMLSelectElement>('select[name="status"]');
-			const nextCallInput = form.querySelector<HTMLInputElement>('input[name="next_call_at"]');
-			const noteTextarea = form.querySelector<HTMLTextAreaElement>('textarea[name="note"]');
-			if (statusSelect) statusSelect.value = result.business.status;
-			if (nextCallInput) nextCallInput.value = result.business.next_call_at;
+			funnelStatusSelect.value = result.business.status;
+			funnelNextDate.value = result.business.next_call_at;
+			const noteTextarea = businessForm.querySelector<HTMLTextAreaElement>('textarea[name="note"]');
 			if (noteTextarea && result.call.summary) noteTextarea.value = result.business.note;
+			refreshFunnelWarnings();
 
 			setGlobalStatus('Дзвінок зафіксовано');
 		});
 
-		// Business TODOs
+		// 8. Business TODOs
 		const todoForm = document.getElementById('biz-todo-form') as HTMLFormElement;
 		const todoTitle = document.getElementById('biz-todo-title') as HTMLInputElement;
 		const todoDue = document.getElementById('biz-todo-due') as HTMLInputElement;
@@ -826,6 +1430,28 @@ const initialLinks = parseBusinessLinks(business.website);
 
 		function refreshBizTodoEmpty(): void {
 			todoEmpty.classList.toggle('hidden', todoList.querySelectorAll('li').length > 0);
+		}
+
+		function appendTodoRow(created: { id: number; title: string; due_date: string; priority: string }): void {
+			const li = document.createElement('li');
+			li.dataset.todoId = String(created.id);
+			li.className = 'group flex items-start justify-between gap-2 py-2';
+			li.innerHTML = `
+				<label class="flex min-w-0 flex-1 cursor-pointer items-start gap-2">
+					<input type="checkbox" data-todo-toggle class="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-zinc-900" />
+					<div class="min-w-0 flex-1">
+						<div data-todo-text class="text-sm text-zinc-800"></div>
+						<div class="mt-0.5 flex gap-1.5 text-[11px] text-zinc-400">
+							${created.priority === 'high' ? '<span class="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-700">Важливо</span>' : ''}
+							${created.due_date ? `<span class="tabular-nums">до ${created.due_date}</span>` : ''}
+						</div>
+					</div>
+				</label>
+				<button type="button" data-todo-delete class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-zinc-400 opacity-50 hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100">×</button>
+			`;
+			(li.querySelector('[data-todo-text]') as HTMLElement).textContent = created.title;
+			todoList.prepend(li);
+			refreshBizTodoEmpty();
 		}
 
 		todoForm.addEventListener('submit', async (event) => {
@@ -851,29 +1477,10 @@ const initialLinks = parseBusinessLinks(business.website);
 				due_date: string;
 				priority: string;
 			};
-
-			const li = document.createElement('li');
-			li.dataset.todoId = String(created.id);
-			li.className = 'group flex items-start justify-between gap-2 py-2';
-			li.innerHTML = `
-				<label class="flex min-w-0 flex-1 cursor-pointer items-start gap-2">
-					<input type="checkbox" data-todo-toggle class="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-zinc-900" />
-					<div class="min-w-0 flex-1">
-						<div data-todo-text class="text-sm text-zinc-800"></div>
-						<div class="mt-0.5 flex gap-1.5 text-[11px] text-zinc-400">
-							${created.priority === 'high' ? '<span class="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-700">Важливо</span>' : ''}
-							${created.due_date ? `<span class="tabular-nums">до ${created.due_date}</span>` : ''}
-						</div>
-					</div>
-				</label>
-				<button type="button" data-todo-delete class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-zinc-400 opacity-50 hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100">×</button>
-			`;
-			(li.querySelector('[data-todo-text]') as HTMLElement).textContent = created.title;
-			todoList.prepend(li);
+			appendTodoRow(created);
 			todoTitle.value = '';
 			todoDue.value = '';
 			todoPriority.value = 'normal';
-			refreshBizTodoEmpty();
 		});
 
 		todoList.addEventListener('change', async (event) => {
