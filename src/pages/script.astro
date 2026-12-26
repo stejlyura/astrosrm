@@ -1,13 +1,20 @@
 ---
 import AppLayout from '../layouts/AppLayout.astro';
-import { getCallScript } from '../lib/db';
+import { listCallScripts, type CallScript } from '../lib/db';
 
 export const prerender = false;
 
-const script = await getCallScript();
+let scripts: CallScript[] = [];
+try {
+	scripts = await listCallScripts();
+} catch {
+	scripts = [];
+}
+
+const initialScript = scripts[0] ?? null;
 ---
 
-<AppLayout title="Скрипт дзвінка" activeNav="script">
+<AppLayout title="Скрипти дзвінків" activeNav="script">
 	<a
 		slot="header-actions"
 		href="/businesses"
@@ -16,79 +23,300 @@ const script = await getCallScript();
 		До таблиці →
 	</a>
 
-	<section class="mx-auto max-w-3xl rounded-lg border border-zinc-200 bg-white p-5 shadow-2xs">
-		<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-			<div>
-				<h1 class="text-base font-semibold text-zinc-900">Скрипт холодного дзвінка</h1>
-				<p class="text-xs text-zinc-400">
-					Зберігається в базі й автоматично відображається в картці кожного бізнесу під час дзвінка
-				</p>
-			</div>
-			<span class="text-xs tabular-nums text-zinc-400">
-				Оновлено: {script.updated_at.slice(0, 16)}
-			</span>
-		</div>
-
-		<form id="script-form" class="space-y-3">
-			<div>
-				<label class="mb-1 block text-xs font-medium text-zinc-500">Заголовок</label>
-				<input
-					id="script-title"
-					type="text"
-					value={script.title}
-					class="h-9 w-full rounded-md border border-zinc-300 px-3 text-sm font-medium focus:border-zinc-500 focus:outline-none"
-				/>
-			</div>
-
-			<div>
-				<label class="mb-1 block text-xs font-medium text-zinc-500">Текст скрипту та відповіді на заперечення</label>
-				<textarea
-					id="script-content"
-					rows="18"
-					class="w-full rounded-md border border-zinc-300 p-3 font-mono text-xs leading-relaxed text-zinc-800 focus:border-zinc-500 focus:outline-none"
-				>{script.content}</textarea>
-			</div>
-
-			<div class="flex justify-end">
+	<div class="space-y-5">
+		<!-- Scripts table -->
+		<section class="rounded-lg border border-zinc-200 bg-white shadow-2xs">
+			<div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3">
+				<div>
+					<h1 class="text-sm font-semibold text-zinc-900">Таблиця скриптів</h1>
+					<p class="text-xs text-zinc-400">Усі скрипти зберігаються в окремій таблиці та доступні в картці кожного бізнесу</p>
+				</div>
 				<button
-					type="submit"
-					class="h-9 cursor-pointer rounded-md bg-zinc-900 px-4 text-xs font-medium text-white transition hover:bg-zinc-700"
+					id="new-script-btn"
+					type="button"
+					class="h-8 cursor-pointer rounded-md bg-zinc-900 px-3 text-xs font-medium text-white transition hover:bg-zinc-700"
 				>
-					Зберегти скрипт
+					+ Новий скрипт
 				</button>
 			</div>
-		</form>
-	</section>
+
+			<div class="overflow-x-auto">
+				<table class="w-full border-collapse text-left text-sm">
+					<thead>
+						<tr class="border-b border-zinc-100 bg-zinc-50/80 text-xs font-medium text-zinc-500">
+							<th class="px-4 py-2.5">Назва скрипту</th>
+							<th class="px-3 py-2.5">Ніша / Категорія</th>
+							<th class="px-3 py-2.5">Превʼю</th>
+							<th class="px-3 py-2.5">Оновлено</th>
+							<th class="w-12 px-2 py-2.5"></th>
+						</tr>
+					</thead>
+					<tbody id="scripts-tbody" class="divide-y divide-zinc-100">
+						{scripts.map((item) => (
+							<tr
+								data-script-id={item.id}
+								class:list={[
+									'group cursor-pointer transition hover:bg-zinc-50',
+									{ 'bg-zinc-50/90': initialScript?.id === item.id },
+								]}
+							>
+								<td class="px-4 py-2 font-medium text-zinc-900" data-cell-title>
+									{item.title}
+								</td>
+								<td class="px-3 py-2 text-xs text-zinc-600" data-cell-category>
+									{item.category || '—'}
+								</td>
+								<td class="max-w-[320px] truncate px-3 py-2 text-xs text-zinc-400" data-cell-preview>
+									{item.content.replace(/\s+/g, ' ').slice(0, 90) || 'Порожній скрипт'}
+								</td>
+								<td class="px-3 py-2 text-xs tabular-nums text-zinc-400" data-cell-updated>
+									{item.updated_at.slice(0, 16)}
+								</td>
+								<td class="px-2 py-2 text-center">
+									<button
+										type="button"
+										data-delete-script
+										title="Видалити скрипт"
+										class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-zinc-400 opacity-50 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100"
+									>
+										×
+									</button>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+				<div
+					id="scripts-empty"
+					class:list={['py-8 text-center text-xs text-zinc-400', { hidden: scripts.length > 0 }]}
+				>
+					Скриптів поки немає — створіть перший
+				</div>
+			</div>
+		</section>
+
+		<!-- Editor -->
+		<section class="rounded-lg border border-zinc-200 bg-white p-5 shadow-2xs">
+			<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+				<h2 id="editor-heading" class="text-sm font-semibold text-zinc-900">
+					{initialScript ? `Редагування: ${initialScript.title}` : 'Новий скрипт'}
+				</h2>
+				<span id="editor-id-badge" class="text-xs text-zinc-400">
+					{initialScript ? `ID #${initialScript.id}` : 'Не збережено'}
+				</span>
+			</div>
+
+			<form id="script-form" class="space-y-3">
+				<input id="script-id" type="hidden" value={initialScript?.id ?? ''} />
+
+				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Назва *</label>
+						<input
+							id="script-title"
+							type="text"
+							required
+							value={initialScript?.title ?? ''}
+							placeholder="Наприклад: Стоматології — перший дзвінок"
+							class="h-9 w-full rounded-md border border-zinc-300 px-3 text-sm font-medium focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Ніша / Категорія</label>
+						<input
+							id="script-category"
+							type="text"
+							value={initialScript?.category ?? ''}
+							placeholder="Універсальний, медицина, HoReCa..."
+							class="h-9 w-full rounded-md border border-zinc-300 px-3 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+				</div>
+
+				<div>
+					<label class="mb-1 block text-xs font-medium text-zinc-500">Текст скрипту та заперечення</label>
+					<textarea
+						id="script-content"
+						rows="14"
+						placeholder="Введіть текст скрипту..."
+						class="w-full rounded-md border border-zinc-300 p-3 font-mono text-xs leading-relaxed text-zinc-800 focus:border-zinc-500 focus:outline-none"
+					>{initialScript?.content ?? ''}</textarea>
+				</div>
+
+				<div class="flex justify-end">
+					<button
+						type="submit"
+						class="h-9 cursor-pointer rounded-md bg-zinc-900 px-4 text-xs font-medium text-white transition hover:bg-zinc-700"
+					>
+						Зберегти скрипт
+					</button>
+				</div>
+			</form>
+		</section>
+	</div>
+
+	<script define:vars={{ initialScripts: scripts }}>
+		window.__CRM_SCRIPTS__ = initialScripts;
+	</script>
 
 	<script>
-		const form = document.getElementById('script-form') as HTMLFormElement;
-		const titleInput = document.getElementById('script-title') as HTMLInputElement;
-		const contentInput = document.getElementById('script-content') as HTMLTextAreaElement;
+		interface CallScriptDto {
+			id: number;
+			title: string;
+			category: string;
+			content: string;
+			updated_at: string;
+		}
+
+		const scriptsList: CallScriptDto[] = (window as unknown as { __CRM_SCRIPTS__: CallScriptDto[] }).__CRM_SCRIPTS__ ?? [];
+		const tbody = document.getElementById('scripts-tbody') as HTMLTableSectionElement;
+		const emptyEl = document.getElementById('scripts-empty') as HTMLDivElement;
 		const globalStatus = document.getElementById('global-status') as HTMLSpanElement;
+
+		const form = document.getElementById('script-form') as HTMLFormElement;
+		const idInput = document.getElementById('script-id') as HTMLInputElement;
+		const titleInput = document.getElementById('script-title') as HTMLInputElement;
+		const categoryInput = document.getElementById('script-category') as HTMLInputElement;
+		const contentInput = document.getElementById('script-content') as HTMLTextAreaElement;
+		const editorHeading = document.getElementById('editor-heading') as HTMLElement;
+		const editorIdBadge = document.getElementById('editor-id-badge') as HTMLElement;
+		const newScriptBtn = document.getElementById('new-script-btn') as HTMLButtonElement;
+
+		function setStatus(text: string, isError = false): void {
+			globalStatus.textContent = text;
+			globalStatus.className = isError ? 'text-xs text-rose-600' : 'text-xs text-zinc-400';
+			if (!isError && text) {
+				window.setTimeout(() => {
+					globalStatus.textContent = '';
+				}, 1800);
+			}
+		}
+
+		function highlightRow(selectedId: number | null): void {
+			tbody.querySelectorAll<HTMLTableRowElement>('tr[data-script-id]').forEach((row) => {
+				const isMatch = selectedId !== null && Number(row.dataset.scriptId) === selectedId;
+				row.classList.toggle('bg-zinc-50/90', isMatch);
+			});
+		}
+
+		function loadIntoEditor(script: CallScriptDto | null): void {
+			if (!script) {
+				idInput.value = '';
+				titleInput.value = '';
+				categoryInput.value = '';
+				contentInput.value = '';
+				editorHeading.textContent = 'Новий скрипт';
+				editorIdBadge.textContent = 'Не збережено';
+				highlightRow(null);
+				titleInput.focus();
+				return;
+			}
+			idInput.value = String(script.id);
+			titleInput.value = script.title;
+			categoryInput.value = script.category;
+			contentInput.value = script.content;
+			editorHeading.textContent = `Редагування: ${script.title}`;
+			editorIdBadge.textContent = `ID #${script.id}`;
+			highlightRow(script.id);
+		}
+
+		function buildRow(script: CallScriptDto): HTMLTableRowElement {
+			const tr = document.createElement('tr');
+			tr.dataset.scriptId = String(script.id);
+			tr.className = 'group cursor-pointer transition hover:bg-zinc-50';
+			tr.innerHTML = `
+				<td class="px-4 py-2 font-medium text-zinc-900" data-cell-title></td>
+				<td class="px-3 py-2 text-xs text-zinc-600" data-cell-category></td>
+				<td class="max-w-[320px] truncate px-3 py-2 text-xs text-zinc-400" data-cell-preview></td>
+				<td class="px-3 py-2 text-xs tabular-nums text-zinc-400" data-cell-updated></td>
+				<td class="px-2 py-2 text-center">
+					<button type="button" data-delete-script title="Видалити скрипт" class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-zinc-400 opacity-50 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100">×</button>
+				</td>
+			`;
+			updateRowCells(tr, script);
+			return tr;
+		}
+
+		function updateRowCells(tr: HTMLTableRowElement, script: CallScriptDto): void {
+			(tr.querySelector('[data-cell-title]') as HTMLElement).textContent = script.title;
+			(tr.querySelector('[data-cell-category]') as HTMLElement).textContent = script.category || '—';
+			(tr.querySelector('[data-cell-preview]') as HTMLElement).textContent =
+				script.content.replace(/\s+/g, ' ').slice(0, 90) || 'Порожній скрипт';
+			(tr.querySelector('[data-cell-updated]') as HTMLElement).textContent = script.updated_at.slice(0, 16);
+		}
+
+		newScriptBtn.addEventListener('click', () => loadIntoEditor(null));
+
+		tbody.addEventListener('click', async (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLElement)) return;
+			const row = target.closest<HTMLTableRowElement>('tr[data-script-id]');
+			if (!row) return;
+			const scriptId = Number(row.dataset.scriptId);
+
+			if (target.closest('[data-delete-script]')) {
+				if (!window.confirm('Видалити цей скрипт?')) return;
+				const res = await fetch(`/api/scripts/${scriptId}`, { method: 'DELETE' });
+				if (!res.ok) {
+					setStatus('Помилка видалення', true);
+					return;
+				}
+				const idx = scriptsList.findIndex((s) => s.id === scriptId);
+				if (idx !== -1) scriptsList.splice(idx, 1);
+				row.remove();
+				emptyEl.classList.toggle('hidden', scriptsList.length > 0);
+				if (Number(idInput.value) === scriptId) {
+					loadIntoEditor(scriptsList[0] ?? null);
+				}
+				setStatus('Скрипт видалено');
+				return;
+			}
+
+			const found = scriptsList.find((s) => s.id === scriptId);
+			if (found) loadIntoEditor(found);
+		});
 
 		form.addEventListener('submit', async (event) => {
 			event.preventDefault();
-			globalStatus.textContent = 'Збереження...';
-			const res = await fetch('/api/script', {
-				method: 'PUT',
+			const title = titleInput.value.trim();
+			if (!title) {
+				titleInput.focus();
+				return;
+			}
+
+			const existingId = idInput.value ? Number(idInput.value) : null;
+			setStatus('Збереження...');
+
+			const res = await fetch(existingId ? `/api/scripts/${existingId}` : '/api/scripts', {
+				method: existingId ? 'PATCH' : 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
-					title: titleInput.value,
+					title,
+					category: categoryInput.value,
 					content: contentInput.value,
 				}),
 			});
 
 			if (!res.ok) {
-				globalStatus.textContent = 'Помилка збереження';
-				globalStatus.className = 'text-xs text-rose-600';
+				setStatus('Помилка збереження', true);
 				return;
 			}
 
-			globalStatus.textContent = 'Скрипт збережено';
-			globalStatus.className = 'text-xs text-zinc-400';
-			window.setTimeout(() => {
-				globalStatus.textContent = '';
-			}, 2000);
+			const saved = (await res.json()) as CallScriptDto;
+			if (existingId) {
+				const idx = scriptsList.findIndex((s) => s.id === saved.id);
+				if (idx !== -1) scriptsList[idx] = saved;
+				const existingRow = tbody.querySelector<HTMLTableRowElement>(`tr[data-script-id="${saved.id}"]`);
+				if (existingRow) updateRowCells(existingRow, saved);
+			} else {
+				scriptsList.unshift(saved);
+				tbody.prepend(buildRow(saved));
+				emptyEl.classList.add('hidden');
+			}
+
+			loadIntoEditor(saved);
+			setStatus('Скрипт збережено');
 		});
 	</script>
 </AppLayout>

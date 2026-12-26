@@ -46,8 +46,9 @@ CREATE TABLE IF NOT EXISTS call_logs (
 CREATE INDEX IF NOT EXISTS idx_call_logs_business ON call_logs(business_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS call_scripts (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
-  title TEXT NOT NULL DEFAULT 'Скрипт холодного звонка',
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT '',
   content TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

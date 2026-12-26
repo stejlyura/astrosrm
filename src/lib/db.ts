@@ -58,6 +58,7 @@ export interface CallLog {
 export interface CallScript {
 	id: number;
 	title: string;
+	category: string;
 	content: string;
 	updated_at: string;
 }
@@ -198,17 +199,51 @@ export async function ensureSchema(): Promise<D1Database> {
 		db.prepare('CREATE INDEX IF NOT EXISTS idx_call_logs_business ON call_logs(business_id, created_at DESC)'),
 		db.prepare(
 			`CREATE TABLE IF NOT EXISTS call_scripts (
-				id INTEGER PRIMARY KEY CHECK (id = 1),
-				title TEXT NOT NULL DEFAULT 'Скрипт холодного дзвінка',
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				title TEXT NOT NULL,
+				category TEXT NOT NULL DEFAULT '',
 				content TEXT NOT NULL DEFAULT '',
 				updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 			)`,
 		),
-		db.prepare(
-			`INSERT OR IGNORE INTO call_scripts (id, title, content)
-			 VALUES (1, 'Скрипт холодного дзвінка', ?)`,
-		).bind(DEFAULT_SCRIPT_CONTENT),
 	]);
+
+	// Upgrade legacy single-row call_scripts table if it exists locally
+	const schemaRow = await db
+		.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'call_scripts'")
+		.first<{ sql: string | null }>();
+	if (schemaRow?.sql?.includes('CHECK')) {
+		await db.batch([
+			db.prepare(
+				`CREATE TABLE call_scripts_new (
+					id INTEGER PRIMARY KEY AUTOINCREMENT,
+					title TEXT NOT NULL,
+					category TEXT NOT NULL DEFAULT '',
+					content TEXT NOT NULL DEFAULT '',
+					updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+				)`,
+			),
+			db.prepare(
+				`INSERT INTO call_scripts_new (title, category, content, updated_at)
+				 SELECT title, '', content, updated_at FROM call_scripts`,
+			),
+			db.prepare('DROP TABLE call_scripts'),
+			db.prepare('ALTER TABLE call_scripts_new RENAME TO call_scripts'),
+		]);
+	}
+
+	const countRow = await db
+		.prepare('SELECT COUNT(*) AS cnt FROM call_scripts')
+		.first<{ cnt: number }>();
+	if ((countRow?.cnt ?? 0) === 0) {
+		await db
+			.prepare(
+				`INSERT INTO call_scripts (title, category, content)
+				 VALUES ('Базовий скрипт холодного дзвінка', 'Універсальний', ?)`,
+			)
+			.bind(DEFAULT_SCRIPT_CONTENT)
+			.run();
+	}
 
 	schemaReady = true;
 	return db;
@@ -655,38 +690,76 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 	};
 }
 
-export async function getCallScript(): Promise<CallScript> {
+export async function listCallScripts(): Promise<CallScript[]> {
 	const db = await ensureSchema();
-	const row = await db
-		.prepare('SELECT id, title, content, updated_at FROM call_scripts WHERE id = 1')
-		.first<CallScript>();
-
-	if (row) return row;
-
-	return {
-		id: 1,
-		title: 'Скрипт холодного дзвінка',
-		content: DEFAULT_SCRIPT_CONTENT,
-		updated_at: new Date().toISOString(),
-	};
+	const res = await db
+		.prepare('SELECT id, title, category, content, updated_at FROM call_scripts ORDER BY updated_at DESC, id ASC')
+		.all<CallScript>();
+	return res.results;
 }
 
-export async function saveCallScript(title: string, content: string): Promise<CallScript> {
+export async function createCallScript(input: {
+	title: string;
+	category?: string;
+	content?: string;
+}): Promise<CallScript> {
 	const db = await ensureSchema();
-	const cleanTitle = title.trim() || 'Скрипт холодного дзвінка';
+	const title = input.title.trim();
+	if (!title) throw new Error('Назва скрипту обовʼязкова');
+
 	const row = await db
 		.prepare(
-			`INSERT INTO call_scripts (id, title, content, updated_at)
-			 VALUES (1, ?, ?, datetime('now'))
-			 ON CONFLICT(id) DO UPDATE SET
-				title = excluded.title,
-				content = excluded.content,
-				updated_at = datetime('now')
-			 RETURNING id, title, content, updated_at`,
+			`INSERT INTO call_scripts (title, category, content, updated_at)
+			 VALUES (?, ?, ?, datetime('now'))
+			 RETURNING id, title, category, content, updated_at`,
 		)
-		.bind(cleanTitle, content)
+		.bind(title, (input.category ?? '').trim(), input.content ?? '')
 		.first<CallScript>();
 
-	if (!row) throw new Error('Не вдалося зберегти скрипт');
+	if (!row) throw new Error('Не вдалося створити скрипт');
 	return row;
+}
+
+export async function updateCallScript(
+	id: number,
+	input: { title?: string; category?: string; content?: string },
+): Promise<CallScript | null> {
+	const db = await ensureSchema();
+	const sets: string[] = [];
+	const params: (string | number)[] = [];
+
+	if (input.title !== undefined) {
+		const trimmed = input.title.trim();
+		if (!trimmed) throw new Error('Назва скрипту не може бути порожньою');
+		sets.push('title = ?');
+		params.push(trimmed);
+	}
+	if (input.category !== undefined) {
+		sets.push('category = ?');
+		params.push(input.category.trim());
+	}
+	if (input.content !== undefined) {
+		sets.push('content = ?');
+		params.push(input.content);
+	}
+
+	if (sets.length === 0) return null;
+	sets.push("updated_at = datetime('now')");
+	params.push(id);
+
+	const row = await db
+		.prepare(
+			`UPDATE call_scripts SET ${sets.join(', ')} WHERE id = ?
+			 RETURNING id, title, category, content, updated_at`,
+		)
+		.bind(...params)
+		.first<CallScript>();
+
+	return row ?? null;
+}
+
+export async function deleteCallScript(id: number): Promise<boolean> {
+	const db = await ensureSchema();
+	const res = await db.prepare('DELETE FROM call_scripts WHERE id = ?').bind(id).run();
+	return (res.meta.changes ?? 0) > 0;
 }
