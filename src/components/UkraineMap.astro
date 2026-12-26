@@ -1,0 +1,136 @@
+---
+import ukraineMap from '@svg-maps/ukraine';
+import type { RegionStat } from '../lib/db';
+import { getRegionName } from '../lib/regions';
+
+export interface Props {
+	regionStats: RegionStat[];
+}
+
+const { regionStats } = Astro.props;
+
+const statsMap = new Map<string, RegionStat>(regionStats.map((item) => [item.region, item]));
+
+function getFillColor(total: number): string {
+	if (total >= 15) return '#047857';
+	if (total >= 6) return '#10b981';
+	if (total >= 3) return '#6ee7b7';
+	if (total >= 1) return '#d1fae5';
+	return '#f4f4f5';
+}
+---
+
+<div class="relative select-none">
+	<svg
+		id="ukraine-svg-map"
+		viewBox={ukraineMap.viewBox}
+		class="h-auto w-full max-h-[400px]"
+		role="img"
+		aria-label="Карта Украины по областям"
+	>
+		{ukraineMap.locations.map((loc) => {
+			const stat = statsMap.get(loc.id);
+			const total = stat?.total ?? 0;
+			const won = stat?.won ?? 0;
+			const active = stat?.active ?? 0;
+			const amount = stat?.amount ?? 0;
+			const ruName = getRegionName(loc.id);
+
+			return (
+				<path
+					id={`region-${loc.id}`}
+					d={loc.path}
+					data-region-id={loc.id}
+					data-region-name={ruName}
+					data-total={total}
+					data-won={won}
+					data-active={active}
+					data-amount={amount}
+					fill={getFillColor(total)}
+					stroke="#ffffff"
+					stroke-width="1.2"
+					class="cursor-pointer transition-colors duration-150 hover:opacity-85 hover:stroke-zinc-800"
+				/>
+			);
+		})}
+	</svg>
+
+	<div
+		id="map-tooltip"
+		class="pointer-events-none fixed z-50 hidden rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs shadow-md"
+	>
+		<div id="map-tooltip-name" class="font-semibold text-zinc-900"></div>
+		<div id="map-tooltip-meta" class="text-zinc-500"></div>
+	</div>
+
+	<div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
+		<span>Клик по области — сводка и фильтр</span>
+		<div class="flex items-center gap-1.5">
+			<span>0</span>
+			<span class="inline-block h-2.5 w-4 rounded-xs border border-zinc-200 bg-zinc-100"></span>
+			<span class="inline-block h-2.5 w-4 rounded-xs bg-emerald-100"></span>
+			<span class="inline-block h-2.5 w-4 rounded-xs bg-emerald-300"></span>
+			<span class="inline-block h-2.5 w-4 rounded-xs bg-emerald-500"></span>
+			<span class="inline-block h-2.5 w-4 rounded-xs bg-emerald-700"></span>
+			<span>15+</span>
+		</div>
+	</div>
+</div>
+
+<script>
+	const svgMap = document.getElementById('ukraine-svg-map');
+	const tooltip = document.getElementById('map-tooltip');
+	const tooltipName = document.getElementById('map-tooltip-name');
+	const tooltipMeta = document.getElementById('map-tooltip-meta');
+
+	if (svgMap && tooltip && tooltipName && tooltipMeta) {
+		svgMap.addEventListener('mousemove', (event) => {
+			const target = event.target;
+			if (!(target instanceof SVGPathElement)) {
+				tooltip.classList.add('hidden');
+				return;
+			}
+			const name = target.dataset.regionName ?? '';
+			const total = Number(target.dataset.total ?? 0);
+			const won = Number(target.dataset.won ?? 0);
+			const amount = Number(target.dataset.amount ?? 0);
+
+			tooltipName.textContent = name;
+			tooltipMeta.textContent = `Бизнесов: ${total} · Клиентов: ${won} · ${amount.toLocaleString('ru-RU')} ₴`;
+			tooltip.style.left = `${event.clientX + 12}px`;
+			tooltip.style.top = `${event.clientY + 12}px`;
+			tooltip.classList.remove('hidden');
+		});
+
+		svgMap.addEventListener('mouseleave', () => {
+			tooltip.classList.add('hidden');
+		});
+
+		svgMap.addEventListener('click', (event) => {
+			const target = event.target;
+			if (!(target instanceof SVGPathElement)) return;
+			const regionId = target.dataset.regionId;
+			if (!regionId) return;
+
+			svgMap.querySelectorAll('path').forEach((p) => {
+				p.setAttribute('stroke', '#ffffff');
+				p.setAttribute('stroke-width', '1.2');
+			});
+			target.setAttribute('stroke', '#18181b');
+			target.setAttribute('stroke-width', '2.2');
+
+			window.dispatchEvent(
+				new CustomEvent('region:select', {
+					detail: {
+						id: regionId,
+						name: target.dataset.regionName ?? '',
+						total: Number(target.dataset.total ?? 0),
+						won: Number(target.dataset.won ?? 0),
+						active: Number(target.dataset.active ?? 0),
+						amount: Number(target.dataset.amount ?? 0),
+					},
+				}),
+			);
+		});
+	}
+</script>

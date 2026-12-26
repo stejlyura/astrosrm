@@ -1,0 +1,782 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import {
+	BUSINESS_STATUSES,
+	BUSINESS_STATUS_BADGES,
+	BUSINESS_STATUS_LABELS,
+} from '../../lib/constants';
+import { listBusinesses, type Business } from '../../lib/db';
+import { UKRAINE_REGIONS } from '../../lib/regions';
+
+export const prerender = false;
+
+const initialQuery = Astro.url.searchParams.get('q') ?? '';
+const initialRegion = Astro.url.searchParams.get('region') ?? '';
+const initialStatus = Astro.url.searchParams.get('status') ?? '';
+const initialDueToday = Astro.url.searchParams.get('dueToday') === '1';
+
+let businesses: Business[] = [];
+let dbError = '';
+
+try {
+	businesses = await listBusinesses({
+		q: initialQuery,
+		region: initialRegion,
+		status: initialStatus,
+		dueToday: initialDueToday,
+	});
+} catch (err) {
+	dbError = err instanceof Error ? err.message : 'Ошибка чтения D1';
+}
+---
+
+<AppLayout title="Таблица бизнесов" activeNav="businesses">
+	<div slot="header-actions" class="flex items-center gap-2">
+		<button
+			id="export-csv-btn"
+			type="button"
+			class="inline-flex h-8 cursor-pointer items-center rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100"
+		>
+			CSV
+		</button>
+		<a
+			href="/"
+			class="inline-flex h-8 items-center rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100"
+		>
+			Дашборд
+		</a>
+	</div>
+
+	{dbError && (
+		<div class="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+			Ошибка D1: {dbError}
+		</div>
+	)}
+
+	<!-- Filter bar -->
+	<section class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+		<div class="flex flex-wrap items-center gap-2">
+			<input
+				id="filter-q"
+				type="search"
+				value={initialQuery}
+				placeholder="Поиск: компания, город, адрес, тел, ниша..."
+				class="h-9 w-64 rounded-md border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:outline-none sm:w-72"
+			/>
+
+			<select
+				id="filter-region"
+				class="h-9 rounded-md border border-zinc-300 bg-white px-2.5 text-sm text-zinc-800 focus:border-zinc-500 focus:outline-none"
+			>
+				<option value="">Все области</option>
+				{UKRAINE_REGIONS.map((reg) => (
+					<option value={reg.id} selected={initialRegion === reg.id}>
+						{reg.name}
+					</option>
+				))}
+			</select>
+
+			<select
+				id="filter-status"
+				class="h-9 rounded-md border border-zinc-300 bg-white px-2.5 text-sm text-zinc-800 focus:border-zinc-500 focus:outline-none"
+			>
+				<option value="">Все статусы</option>
+				{BUSINESS_STATUSES.map((status) => (
+					<option value={status} selected={initialStatus === status}>
+						{BUSINESS_STATUS_LABELS[status]}
+					</option>
+				))}
+			</select>
+
+			<label class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 select-none hover:bg-zinc-50">
+				<input
+					id="filter-due-today"
+					type="checkbox"
+					checked={initialDueToday}
+					class="h-3.5 w-3.5 rounded border-zinc-300 accent-zinc-900"
+				/>
+				<span>На сегодня</span>
+			</label>
+		</div>
+
+		<div class="flex items-center gap-4 text-xs text-zinc-500">
+			<span>Компаний: <strong id="total-count" class="font-semibold tabular-nums text-zinc-900">{businesses.length}</strong></span>
+			<span>Сумма: <strong id="total-amount" class="font-semibold tabular-nums text-zinc-900">0</strong> ₴</span>
+			<span class="hidden text-zinc-400 xl:inline">Shift + колесо для прокрутки</span>
+		</div>
+	</section>
+
+	<!-- Wide horizontally scrollable table -->
+	<div class="overflow-x-auto rounded-lg border border-zinc-200 bg-white shadow-2xs">
+		<table class="w-full min-w-[1720px] border-collapse text-left text-sm">
+			<thead>
+				<tr class="border-b border-zinc-200 bg-zinc-50/90 text-xs font-medium text-zinc-500">
+					<th class="sticky left-0 z-20 w-[220px] border-r border-zinc-200 bg-zinc-50 px-3 py-2.5">
+						Компания (открыть)
+					</th>
+					<th class="w-[165px] px-2.5 py-2.5">Область</th>
+					<th class="w-[130px] px-2.5 py-2.5">Город</th>
+					<th class="w-[180px] px-2.5 py-2.5">Адрес (сокр.)</th>
+					<th class="w-[135px] px-2.5 py-2.5">Сфера</th>
+					<th class="w-[160px] px-2.5 py-2.5">Телефон</th>
+					<th class="w-[135px] px-2.5 py-2.5">Контакт</th>
+					<th class="w-[140px] px-2.5 py-2.5">Статус</th>
+					<th class="w-[130px] px-2.5 py-2.5">След. звонок</th>
+					<th class="w-[100px] px-2.5 py-2.5 text-right">Сумма ₴</th>
+					<th class="w-[65px] px-2 py-2.5 text-center">Звон.</th>
+					<th class="w-[210px] px-2.5 py-2.5">Заметка (сокр.)</th>
+					<th class="w-[95px] px-2.5 py-2.5">Обновлено</th>
+					<th class="w-[44px] px-2 py-2.5"></th>
+				</tr>
+
+				<!-- Quick add row -->
+				<tr class="border-b border-zinc-200 bg-zinc-50/50">
+					<td class="sticky left-0 z-20 border-r border-zinc-200 bg-zinc-50 px-2 py-1.5">
+						<input
+							id="new-name"
+							type="text"
+							placeholder="+ Название компании *"
+							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm font-medium focus:border-zinc-500 focus:outline-none"
+						/>
+					</td>
+					<td class="px-2 py-1.5">
+						<select
+							id="new-region"
+							class="h-8 w-full rounded border border-zinc-300 bg-white px-1.5 text-xs focus:border-zinc-500 focus:outline-none"
+						>
+							<option value="">— Область —</option>
+							{UKRAINE_REGIONS.map((reg) => (
+								<option value={reg.id} selected={initialRegion === reg.id}>
+									{reg.shortName}
+								</option>
+							))}
+						</select>
+					</td>
+					<td class="px-2 py-1.5">
+						<input
+							id="new-city"
+							type="text"
+							placeholder="Город"
+							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</td>
+					<td class="px-2 py-1.5">
+						<input
+							id="new-address"
+							type="text"
+							placeholder="Улица, дом"
+							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</td>
+					<td class="px-2 py-1.5">
+						<input
+							id="new-category"
+							type="text"
+							placeholder="Ниша"
+							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</td>
+					<td class="px-2 py-1.5">
+						<input
+							id="new-phone"
+							type="text"
+							placeholder="+380..."
+							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</td>
+					<td class="px-2 py-1.5">
+						<input
+							id="new-contact"
+							type="text"
+							placeholder="ЛПР / имя"
+							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</td>
+					<td class="px-2 py-1.5">
+						<select
+							id="new-status"
+							class="h-8 w-full rounded border border-zinc-300 bg-white px-1.5 text-xs focus:border-zinc-500 focus:outline-none"
+						>
+							{BUSINESS_STATUSES.map((status) => (
+								<option value={status}>{BUSINESS_STATUS_LABELS[status]}</option>
+							))}
+						</select>
+					</td>
+					<td class="px-2 py-1.5">
+						<input
+							id="new-next-call"
+							type="date"
+							class="h-8 w-full rounded border border-zinc-300 bg-white px-1.5 text-xs focus:border-zinc-500 focus:outline-none"
+						/>
+					</td>
+					<td class="px-2 py-1.5">
+						<input
+							id="new-amount"
+							type="number"
+							placeholder="0"
+							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-right text-sm tabular-nums focus:border-zinc-500 focus:outline-none"
+						/>
+					</td>
+					<td class="px-2 py-1.5 text-center text-xs text-zinc-400">0</td>
+					<td class="px-2 py-1.5">
+						<input
+							id="new-note"
+							type="text"
+							placeholder="Заметка..."
+							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</td>
+					<td colspan="2" class="px-2 py-1.5">
+						<button
+							id="add-business-btn"
+							type="button"
+							class="h-8 w-full cursor-pointer rounded bg-zinc-900 px-3 text-xs font-medium text-white transition hover:bg-zinc-700"
+						>
+							+ Добавить
+						</button>
+					</td>
+				</tr>
+			</thead>
+
+			<tbody id="businesses-body" class="divide-y divide-zinc-100">
+				{businesses.map((biz) => (
+					<tr data-id={biz.id} class="group hover:bg-zinc-50/80">
+						<td class="sticky left-0 z-10 border-r border-zinc-200 bg-white px-3 py-1.5 group-hover:bg-zinc-50">
+							<a
+								href={`/businesses/${biz.id}`}
+								class="flex items-center justify-between gap-1.5 font-medium text-zinc-900 hover:text-emerald-700"
+								title={`Открыть карточку: ${biz.name}`}
+							>
+								<span class="truncate">{biz.name}</span>
+								<span class="shrink-0 text-xs text-zinc-400 group-hover:text-emerald-700">→</span>
+							</a>
+						</td>
+
+						<td class="px-1.5 py-1">
+							<select
+								data-field="region"
+								class="h-8 w-full cursor-pointer rounded border border-transparent bg-transparent px-1.5 text-xs text-zinc-700 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none"
+							>
+								<option value="">—</option>
+								{UKRAINE_REGIONS.map((reg) => (
+									<option value={reg.id} selected={biz.region === reg.id}>
+										{reg.shortName}
+									</option>
+								))}
+							</select>
+						</td>
+
+						<td class="px-1.5 py-1">
+							<input
+								data-field="city"
+								type="text"
+								value={biz.city}
+								class="h-8 w-full rounded border border-transparent bg-transparent px-1.5 text-sm text-zinc-700 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none"
+							/>
+						</td>
+
+						<td class="px-1.5 py-1">
+							<input
+								data-field="address"
+								type="text"
+								value={biz.address}
+								title={biz.address}
+								class="h-8 w-full truncate rounded border border-transparent bg-transparent px-1.5 text-xs text-zinc-600 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none"
+							/>
+						</td>
+
+						<td class="px-1.5 py-1">
+							<input
+								data-field="category"
+								type="text"
+								value={biz.category}
+								class="h-8 w-full truncate rounded border border-transparent bg-transparent px-1.5 text-xs text-zinc-600 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none"
+							/>
+						</td>
+
+						<td class="px-1.5 py-1">
+							<div class="flex items-center gap-1">
+								<input
+									data-field="phone"
+									type="text"
+									value={biz.phone}
+									class="h-8 min-w-0 flex-1 rounded border border-transparent bg-transparent px-1.5 text-xs tabular-nums text-zinc-800 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none"
+								/>
+								{biz.phone && (
+									<a
+										href={`tel:${biz.phone}`}
+										title={`Позвонить ${biz.phone}`}
+										class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs text-emerald-700 hover:bg-emerald-50"
+									>
+										☎
+									</a>
+								)}
+							</div>
+						</td>
+
+						<td class="px-1.5 py-1">
+							<input
+								data-field="contact_person"
+								type="text"
+								value={biz.contact_person}
+								class="h-8 w-full truncate rounded border border-transparent bg-transparent px-1.5 text-xs text-zinc-700 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none"
+							/>
+						</td>
+
+						<td class="px-1.5 py-1">
+							<select
+								data-field="status"
+								class={`h-8 w-full cursor-pointer rounded border px-1.5 text-xs font-medium focus:outline-none ${BUSINESS_STATUS_BADGES[biz.status]}`}
+							>
+								{BUSINESS_STATUSES.map((status) => (
+									<option value={status} selected={biz.status === status}>
+										{BUSINESS_STATUS_LABELS[status]}
+									</option>
+								))}
+							</select>
+						</td>
+
+						<td class="px-1.5 py-1">
+							<input
+								data-field="next_call_at"
+								type="date"
+								value={biz.next_call_at}
+								class="h-8 w-full rounded border border-transparent bg-transparent px-1 text-xs tabular-nums text-zinc-700 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none"
+							/>
+						</td>
+
+						<td class="px-1.5 py-1">
+							<input
+								data-field="amount"
+								type="number"
+								value={biz.amount}
+								class="h-8 w-full rounded border border-transparent bg-transparent px-1.5 text-right text-xs tabular-nums text-zinc-800 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none"
+							/>
+						</td>
+
+						<td class="px-2 py-1 text-center text-xs tabular-nums text-zinc-500">
+							{biz.calls_count}
+						</td>
+
+						<td class="px-1.5 py-1">
+							<input
+								data-field="note"
+								type="text"
+								value={biz.note}
+								title={biz.note}
+								class="h-8 w-full truncate rounded border border-transparent bg-transparent px-1.5 text-xs text-zinc-600 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none"
+							/>
+						</td>
+
+						<td class="px-2.5 py-1 text-xs tabular-nums text-zinc-400" data-updated>
+							{biz.updated_at.slice(0, 10)}
+						</td>
+
+						<td class="px-1.5 py-1 text-center">
+							<button
+								type="button"
+								data-delete
+								title="Удалить бизнес"
+								class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-zinc-400 opacity-50 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100"
+							>
+								×
+							</button>
+						</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+
+		<div
+			id="empty-state"
+			class:list={[
+				'py-10 text-center text-sm text-zinc-400',
+				{ hidden: businesses.length > 0 },
+			]}
+		>
+			Ничего не найдено — добавьте первый бизнес в строке выше
+		</div>
+	</div>
+
+	<script>
+		import {
+			BUSINESS_STATUSES,
+			BUSINESS_STATUS_BADGES,
+			BUSINESS_STATUS_LABELS,
+			type BusinessStatus,
+		} from '../../lib/constants';
+		import { UKRAINE_REGIONS } from '../../lib/regions';
+
+		interface BusinessDto {
+			id: number;
+			name: string;
+			region: string;
+			city: string;
+			address: string;
+			category: string;
+			phone: string;
+			contact_person: string;
+			website: string;
+			status: BusinessStatus;
+			amount: number;
+			calls_count: number;
+			next_call_at: string;
+			note: string;
+			updated_at: string;
+		}
+
+		const tbody = document.getElementById('businesses-body') as HTMLTableSectionElement;
+		const emptyState = document.getElementById('empty-state') as HTMLDivElement;
+		const globalStatus = document.getElementById('global-status') as HTMLSpanElement;
+		const totalCountEl = document.getElementById('total-count') as HTMLElement;
+		const totalAmountEl = document.getElementById('total-amount') as HTMLElement;
+
+		const filterQ = document.getElementById('filter-q') as HTMLInputElement;
+		const filterRegion = document.getElementById('filter-region') as HTMLSelectElement;
+		const filterStatus = document.getElementById('filter-status') as HTMLSelectElement;
+		const filterDueToday = document.getElementById('filter-due-today') as HTMLInputElement;
+		const exportCsvBtn = document.getElementById('export-csv-btn') as HTMLButtonElement;
+
+		const newName = document.getElementById('new-name') as HTMLInputElement;
+		const newRegion = document.getElementById('new-region') as HTMLSelectElement;
+		const newCity = document.getElementById('new-city') as HTMLInputElement;
+		const newAddress = document.getElementById('new-address') as HTMLInputElement;
+		const newCategory = document.getElementById('new-category') as HTMLInputElement;
+		const newPhone = document.getElementById('new-phone') as HTMLInputElement;
+		const newContact = document.getElementById('new-contact') as HTMLInputElement;
+		const newStatus = document.getElementById('new-status') as HTMLSelectElement;
+		const newNextCall = document.getElementById('new-next-call') as HTMLInputElement;
+		const newAmount = document.getElementById('new-amount') as HTMLInputElement;
+		const newNote = document.getElementById('new-note') as HTMLInputElement;
+		const addBtn = document.getElementById('add-business-btn') as HTMLButtonElement;
+
+		let statusTimer: number | undefined;
+		let filterTimer: number | undefined;
+
+		function setSaveStatus(text: string, isError = false): void {
+			globalStatus.textContent = text;
+			globalStatus.className = isError ? 'text-xs text-rose-600' : 'text-xs text-zinc-400';
+			window.clearTimeout(statusTimer);
+			if (!isError && text) {
+				statusTimer = window.setTimeout(() => {
+					globalStatus.textContent = '';
+				}, 1800);
+			}
+		}
+
+		function updateSummary(): void {
+			const rows = tbody.querySelectorAll<HTMLTableRowElement>('tr[data-id]');
+			totalCountEl.textContent = String(rows.length);
+			let sum = 0;
+			rows.forEach((row) => {
+				const amountInput = row.querySelector<HTMLInputElement>('input[data-field="amount"]');
+				sum += Number(amountInput?.value ?? 0) || 0;
+			});
+			totalAmountEl.textContent = sum.toLocaleString('ru-RU');
+			emptyState.classList.toggle('hidden', rows.length > 0);
+		}
+
+		function buildRow(biz: BusinessDto): HTMLTableRowElement {
+			const tr = document.createElement('tr');
+			tr.dataset.id = String(biz.id);
+			tr.className = 'group hover:bg-zinc-50/80';
+
+			const regionOptions = [
+				'<option value="">—</option>',
+				...UKRAINE_REGIONS.map(
+					(r) => `<option value="${r.id}" ${biz.region === r.id ? 'selected' : ''}>${r.shortName}</option>`,
+				),
+			].join('');
+
+			const statusOptions = BUSINESS_STATUSES.map(
+				(s) =>
+					`<option value="${s}" ${biz.status === s ? 'selected' : ''}>${BUSINESS_STATUS_LABELS[s]}</option>`,
+			).join('');
+
+			tr.innerHTML = `
+				<td class="sticky left-0 z-10 border-r border-zinc-200 bg-white px-3 py-1.5 group-hover:bg-zinc-50">
+					<a href="/businesses/${biz.id}" class="flex items-center justify-between gap-1.5 font-medium text-zinc-900 hover:text-emerald-700">
+						<span data-biz-name class="truncate"></span>
+						<span class="shrink-0 text-xs text-zinc-400 group-hover:text-emerald-700">→</span>
+					</a>
+				</td>
+				<td class="px-1.5 py-1">
+					<select data-field="region" class="h-8 w-full cursor-pointer rounded border border-transparent bg-transparent px-1.5 text-xs text-zinc-700 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none">
+						${regionOptions}
+					</select>
+				</td>
+				<td class="px-1.5 py-1">
+					<input data-field="city" type="text" class="h-8 w-full rounded border border-transparent bg-transparent px-1.5 text-sm text-zinc-700 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none" />
+				</td>
+				<td class="px-1.5 py-1">
+					<input data-field="address" type="text" class="h-8 w-full truncate rounded border border-transparent bg-transparent px-1.5 text-xs text-zinc-600 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none" />
+				</td>
+				<td class="px-1.5 py-1">
+					<input data-field="category" type="text" class="h-8 w-full truncate rounded border border-transparent bg-transparent px-1.5 text-xs text-zinc-600 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none" />
+				</td>
+				<td class="px-1.5 py-1">
+					<div class="flex items-center gap-1">
+						<input data-field="phone" type="text" class="h-8 min-w-0 flex-1 rounded border border-transparent bg-transparent px-1.5 text-xs tabular-nums text-zinc-800 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none" />
+						${biz.phone ? `<a href="tel:${biz.phone}" title="Позвонить" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs text-emerald-700 hover:bg-emerald-50">☎</a>` : ''}
+					</div>
+				</td>
+				<td class="px-1.5 py-1">
+					<input data-field="contact_person" type="text" class="h-8 w-full truncate rounded border border-transparent bg-transparent px-1.5 text-xs text-zinc-700 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none" />
+				</td>
+				<td class="px-1.5 py-1">
+					<select data-field="status" class="h-8 w-full cursor-pointer rounded border px-1.5 text-xs font-medium focus:outline-none ${BUSINESS_STATUS_BADGES[biz.status]}">
+						${statusOptions}
+					</select>
+				</td>
+				<td class="px-1.5 py-1">
+					<input data-field="next_call_at" type="date" class="h-8 w-full rounded border border-transparent bg-transparent px-1 text-xs tabular-nums text-zinc-700 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none" />
+				</td>
+				<td class="px-1.5 py-1">
+					<input data-field="amount" type="number" class="h-8 w-full rounded border border-transparent bg-transparent px-1.5 text-right text-xs tabular-nums text-zinc-800 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none" />
+				</td>
+				<td class="px-2 py-1 text-center text-xs tabular-nums text-zinc-500">${biz.calls_count}</td>
+				<td class="px-1.5 py-1">
+					<input data-field="note" type="text" class="h-8 w-full truncate rounded border border-transparent bg-transparent px-1.5 text-xs text-zinc-600 hover:border-zinc-200 focus:border-zinc-400 focus:bg-white focus:outline-none" />
+				</td>
+				<td class="px-2.5 py-1 text-xs tabular-nums text-zinc-400" data-updated></td>
+				<td class="px-1.5 py-1 text-center">
+					<button type="button" data-delete title="Удалить бизнес" class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-zinc-400 opacity-50 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100">×</button>
+				</td>
+			`;
+
+			(tr.querySelector('[data-biz-name]') as HTMLElement).textContent = biz.name;
+			(tr.querySelector('input[data-field="city"]') as HTMLInputElement).value = biz.city;
+			const addrInput = tr.querySelector('input[data-field="address"]') as HTMLInputElement;
+			addrInput.value = biz.address;
+			addrInput.title = biz.address;
+			(tr.querySelector('input[data-field="category"]') as HTMLInputElement).value = biz.category;
+			(tr.querySelector('input[data-field="phone"]') as HTMLInputElement).value = biz.phone;
+			(tr.querySelector('input[data-field="contact_person"]') as HTMLInputElement).value = biz.contact_person;
+			(tr.querySelector('input[data-field="next_call_at"]') as HTMLInputElement).value = biz.next_call_at;
+			(tr.querySelector('input[data-field="amount"]') as HTMLInputElement).value = String(biz.amount);
+			const noteInput = tr.querySelector('input[data-field="note"]') as HTMLInputElement;
+			noteInput.value = biz.note;
+			noteInput.title = biz.note;
+			(tr.querySelector('[data-updated]') as HTMLElement).textContent = biz.updated_at.slice(0, 10);
+
+			return tr;
+		}
+
+		function buildQueryParams(): URLSearchParams {
+			const params = new URLSearchParams();
+			if (filterQ.value.trim()) params.set('q', filterQ.value.trim());
+			if (filterRegion.value) params.set('region', filterRegion.value);
+			if (filterStatus.value) params.set('status', filterStatus.value);
+			if (filterDueToday.checked) params.set('dueToday', '1');
+			return params;
+		}
+
+		async function reloadTable(): Promise<void> {
+			const params = buildQueryParams();
+			const nextUrl = params.toString() ? `/businesses?${params.toString()}` : '/businesses';
+			window.history.replaceState({}, '', nextUrl);
+
+			const res = await fetch(`/api/businesses?${params.toString()}`);
+			if (!res.ok) {
+				setSaveStatus('Ошибка загрузки', true);
+				return;
+			}
+			const list = (await res.json()) as BusinessDto[];
+			tbody.replaceChildren(...list.map(buildRow));
+			updateSummary();
+		}
+
+		async function handleCreate(): Promise<void> {
+			const name = newName.value.trim();
+			if (!name) {
+				newName.focus();
+				setSaveStatus('Введите название компании', true);
+				return;
+			}
+
+			addBtn.disabled = true;
+			try {
+				const res = await fetch('/api/businesses', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({
+						name,
+						region: newRegion.value,
+						city: newCity.value,
+						address: newAddress.value,
+						category: newCategory.value,
+						phone: newPhone.value,
+						contact_person: newContact.value,
+						status: newStatus.value,
+						next_call_at: newNextCall.value,
+						amount: Number(newAmount.value || 0),
+						note: newNote.value,
+					}),
+				});
+
+				if (!res.ok) {
+					setSaveStatus('Ошибка добавления', true);
+					return;
+				}
+
+				const created = (await res.json()) as BusinessDto;
+				tbody.prepend(buildRow(created));
+				newName.value = '';
+				newCity.value = '';
+				newAddress.value = '';
+				newCategory.value = '';
+				newPhone.value = '';
+				newContact.value = '';
+				newStatus.value = 'new';
+				newNextCall.value = '';
+				newAmount.value = '';
+				newNote.value = '';
+				newName.focus();
+				updateSummary();
+				setSaveStatus('Добавлено');
+			} finally {
+				addBtn.disabled = false;
+			}
+		}
+
+		addBtn.addEventListener('click', () => {
+			void handleCreate();
+		});
+
+		[newName, newCity, newAddress, newCategory, newPhone, newContact, newAmount, newNote].forEach(
+			(input) => {
+				input.addEventListener('keydown', (event) => {
+					if (event.key === 'Enter') {
+						event.preventDefault();
+						void handleCreate();
+					}
+				});
+			},
+		);
+
+		tbody.addEventListener('change', async (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+			const field = target.dataset.field;
+			const row = target.closest<HTMLTableRowElement>('tr[data-id]');
+			if (!field || !row) return;
+
+			const value = field === 'amount' ? Number(target.value || 0) : target.value;
+
+			if (field === 'status' && target instanceof HTMLSelectElement) {
+				const badge = BUSINESS_STATUS_BADGES[target.value as BusinessStatus];
+				target.className = `h-8 w-full cursor-pointer rounded border px-1.5 text-xs font-medium focus:outline-none ${badge}`;
+			}
+
+			setSaveStatus('Сохранение...');
+			const res = await fetch(`/api/businesses/${row.dataset.id}`, {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ [field]: value }),
+			});
+
+			if (!res.ok) {
+				setSaveStatus('Ошибка сохранения', true);
+				return;
+			}
+
+			const updated = (await res.json()) as BusinessDto;
+			const dateEl = row.querySelector<HTMLElement>('[data-updated]');
+			if (dateEl) dateEl.textContent = updated.updated_at.slice(0, 10);
+			if (field === 'amount') updateSummary();
+			if (field === 'address' || field === 'note') target.title = String(value);
+			setSaveStatus('Сохранено');
+		});
+
+		tbody.addEventListener('keydown', (event) => {
+			if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+				event.target.blur();
+			}
+		});
+
+		tbody.addEventListener('click', async (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLElement)) return;
+			const delBtn = target.closest<HTMLButtonElement>('[data-delete]');
+			if (!delBtn) return;
+			const row = delBtn.closest<HTMLTableRowElement>('tr[data-id]');
+			if (!row) return;
+
+			const res = await fetch(`/api/businesses/${row.dataset.id}`, { method: 'DELETE' });
+			if (!res.ok) {
+				setSaveStatus('Ошибка удаления', true);
+				return;
+			}
+			row.remove();
+			updateSummary();
+			setSaveStatus('Удалено');
+		});
+
+		filterQ.addEventListener('input', () => {
+			window.clearTimeout(filterTimer);
+			filterTimer = window.setTimeout(() => {
+				void reloadTable();
+			}, 220);
+		});
+
+		filterRegion.addEventListener('change', () => void reloadTable());
+		filterStatus.addEventListener('change', () => void reloadTable());
+		filterDueToday.addEventListener('change', () => void reloadTable());
+
+		exportCsvBtn.addEventListener('click', async () => {
+			const params = buildQueryParams();
+			const res = await fetch(`/api/businesses?${params.toString()}`);
+			if (!res.ok) return;
+			const rows = (await res.json()) as BusinessDto[];
+
+			const headers = [
+				'ID',
+				'Компания',
+				'Область',
+				'Город',
+				'Адрес',
+				'Сфера',
+				'Телефон',
+				'Контакт',
+				'Статус',
+				'След. звонок',
+				'Сумма',
+				'Звонков',
+				'Заметка',
+			];
+			const csvEscape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+			const lines = [
+				headers.map(csvEscape).join(','),
+				...rows.map((r) =>
+					[
+						r.id,
+						r.name,
+						r.region,
+						r.city,
+						r.address,
+						r.category,
+						r.phone,
+						r.contact_person,
+						BUSINESS_STATUS_LABELS[r.status] ?? r.status,
+						r.next_call_at,
+						r.amount,
+						r.calls_count,
+						r.note,
+					]
+						.map(csvEscape)
+						.join(','),
+				),
+			];
+
+			const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+			const url = URL.createObjectURL(blob);
+			const link = document.createElement('a');
+			link.href = url;
+			link.download = `businesses-${new Date().toISOString().slice(0, 10)}.csv`;
+			link.click();
+			URL.revokeObjectURL(url);
+		});
+
+		updateSummary();
+	</script>
+</AppLayout>

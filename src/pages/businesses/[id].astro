@@ -1,0 +1,686 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import {
+	BUSINESS_STATUSES,
+	BUSINESS_STATUS_BADGES,
+	BUSINESS_STATUS_LABELS,
+	CALL_OUTCOME_LABELS,
+	TODO_PRIORITY_LABELS,
+} from '../../lib/constants';
+import {
+	getBusinessById,
+	getCallScript,
+	listCallLogs,
+	listTodos,
+} from '../../lib/db';
+import { parsePositiveId } from '../../lib/http';
+import { getRegionName, UKRAINE_REGIONS } from '../../lib/regions';
+
+export const prerender = false;
+
+const id = parsePositiveId(Astro.params.id);
+if (!id) {
+	return Astro.redirect('/businesses');
+}
+
+const business = await getBusinessById(id);
+if (!business) {
+	return new Response('Бизнес не найден', { status: 404 });
+}
+
+const [callLogs, todos, script] = await Promise.all([
+	listCallLogs(id),
+	listTodos(id),
+	getCallScript(),
+]);
+---
+
+<AppLayout title={business.name} activeNav="businesses">
+	<div slot="header-actions" class="flex items-center gap-2">
+		{business.phone && (
+			<a
+				href={`tel:${business.phone}`}
+				class="inline-flex h-8 items-center gap-1.5 rounded-md bg-emerald-600 px-3 text-xs font-medium text-white transition hover:bg-emerald-700"
+			>
+				<span>☎</span>
+				<span>{business.phone}</span>
+			</a>
+		)}
+		<a
+			href="/businesses"
+			class="inline-flex h-8 items-center rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100"
+		>
+			← К таблице
+		</a>
+	</div>
+
+	<!-- Top summary header -->
+	<section class="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
+		<div>
+			<div class="flex flex-wrap items-center gap-2.5">
+				<h1 id="header-biz-name" class="text-xl font-semibold tracking-tight text-zinc-900">
+					{business.name}
+				</h1>
+				<span
+					id="header-status-badge"
+					class={`inline-block rounded border px-2 py-0.5 text-xs font-medium ${BUSINESS_STATUS_BADGES[business.status]}`}
+				>
+					{BUSINESS_STATUS_LABELS[business.status]}
+				</span>
+			</div>
+			<p class="mt-1 text-xs text-zinc-500">
+				{[
+					business.category,
+					business.city,
+					business.region ? getRegionName(business.region) : '',
+					business.address,
+				]
+					.filter(Boolean)
+					.join(' · ') || 'Заполните адрес и сферу бизнеса ниже'}
+			</p>
+		</div>
+
+		<div class="flex items-center gap-4 text-xs text-zinc-500">
+			<div>
+				Звонков: <strong id="header-calls-count" class="font-semibold tabular-nums text-zinc-900">{business.calls_count}</strong>
+			</div>
+			<div>
+				Обновлено: <span id="header-updated-at" class="tabular-nums text-zinc-700">{business.updated_at.slice(0, 16)}</span>
+			</div>
+			<button
+				id="delete-business-btn"
+				type="button"
+				class="cursor-pointer rounded border border-zinc-200 px-2.5 py-1 text-xs text-rose-600 transition hover:border-rose-200 hover:bg-rose-50"
+			>
+				Удалить
+			</button>
+		</div>
+	</section>
+
+	<div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+		<!-- Left column: Full details + Call logger + Call history -->
+		<div class="space-y-5 lg:col-span-7">
+			<!-- Editable full profile -->
+			<form id="business-form" class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
+				<div class="mb-3 flex items-center justify-between">
+					<h2 class="text-sm font-semibold text-zinc-900">Данные бизнеса</h2>
+					<button
+						type="submit"
+						class="h-8 cursor-pointer rounded-md bg-zinc-900 px-3 text-xs font-medium text-white transition hover:bg-zinc-700"
+					>
+						Сохранить
+					</button>
+				</div>
+
+				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Название компании *</label>
+						<input
+							name="name"
+							type="text"
+							required
+							value={business.name}
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Сфера / ниша</label>
+						<input
+							name="category"
+							type="text"
+							value={business.category}
+							placeholder="Стоматология, кафе, СТО..."
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Область</label>
+						<select
+							name="region"
+							class="h-9 w-full rounded-md border border-zinc-300 bg-white px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
+						>
+							<option value="">— Не выбрана —</option>
+							{UKRAINE_REGIONS.map((reg) => (
+								<option value={reg.id} selected={business.region === reg.id}>
+									{reg.name}
+								</option>
+							))}
+						</select>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Город</label>
+						<input
+							name="city"
+							type="text"
+							value={business.city}
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div class="sm:col-span-2">
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Полный адрес</label>
+						<input
+							name="address"
+							type="text"
+							value={business.address}
+							placeholder="Улица, дом, офис, ориентир..."
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Телефон</label>
+						<input
+							name="phone"
+							type="text"
+							value={business.phone}
+							placeholder="+380..."
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm tabular-nums focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Контактное лицо (ЛПР)</label>
+						<input
+							name="contact_person"
+							type="text"
+							value={business.contact_person}
+							placeholder="Имя, должность"
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Сайт / Instagram</label>
+						<div class="flex gap-1.5">
+							<input
+								name="website"
+								type="text"
+								value={business.website}
+								placeholder="https://..."
+								class="h-9 min-w-0 flex-1 rounded-md border border-zinc-300 px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
+							/>
+							{business.website && (
+								<a
+									href={business.website.startsWith('http') ? business.website : `https://${business.website}`}
+									target="_blank"
+									rel="noopener noreferrer"
+									class="inline-flex h-9 items-center rounded-md border border-zinc-300 px-2.5 text-xs text-zinc-700 hover:bg-zinc-50"
+								>
+									↗
+								</a>
+							)}
+						</div>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Статус</label>
+						<select
+							name="status"
+							class="h-9 w-full rounded-md border border-zinc-300 bg-white px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
+						>
+							{BUSINESS_STATUSES.map((st) => (
+								<option value={st} selected={business.status === st}>
+									{BUSINESS_STATUS_LABELS[st]}
+								</option>
+							))}
+						</select>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Потенциальный чек (₴)</label>
+						<input
+							name="amount"
+							type="number"
+							value={business.amount}
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm tabular-nums focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div>
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Дата следующего звонка</label>
+						<input
+							name="next_call_at"
+							type="date"
+							value={business.next_call_at}
+							class="h-9 w-full rounded-md border border-zinc-300 px-2.5 text-sm tabular-nums focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div class="sm:col-span-2">
+						<label class="mb-1 block text-xs font-medium text-zinc-500">Общая заметка / детали</label>
+						<textarea
+							name="note"
+							rows="3"
+							class="w-full rounded-md border border-zinc-300 p-2.5 text-sm focus:border-zinc-500 focus:outline-none"
+						>{business.note}</textarea>
+					</div>
+				</div>
+			</form>
+
+			<!-- Quick call outcome logger + history -->
+			<section class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
+				<h2 class="mb-3 text-sm font-semibold text-zinc-900">Зафиксировать звонок</h2>
+
+				<div class="space-y-2.5 rounded-md border border-zinc-200 bg-zinc-50/70 p-3">
+					<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+						<input
+							id="call-summary"
+							type="text"
+							placeholder="Итог разговора: договорились о созвоне, просили КП..."
+							class="h-9 rounded-md border border-zinc-300 bg-white px-2.5 text-sm focus:border-zinc-500 focus:outline-none sm:col-span-2"
+						/>
+						<input
+							id="call-next-date"
+							type="date"
+							value={business.next_call_at}
+							title="Дата следующего звонка"
+							class="h-9 rounded-md border border-zinc-300 bg-white px-2 text-xs tabular-nums focus:border-zinc-500 focus:outline-none"
+						/>
+					</div>
+
+					<div id="call-outcome-buttons" class="flex flex-wrap gap-1.5">
+						<button type="button" data-outcome="no_answer" class="cursor-pointer rounded border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100">
+							Не дозвонился
+						</button>
+						<button type="button" data-outcome="callback" class="cursor-pointer rounded border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100">
+							Перезвонить
+						</button>
+						<button type="button" data-outcome="interested" class="cursor-pointer rounded border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-800 hover:bg-indigo-100">
+							Есть интерес
+						</button>
+						<button type="button" data-outcome="proposal" class="cursor-pointer rounded border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-800 hover:bg-violet-100">
+							Отправил КП
+						</button>
+						<button type="button" data-outcome="won" class="cursor-pointer rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100">
+							Стал клиентом
+						</button>
+						<button type="button" data-outcome="lost" class="cursor-pointer rounded border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-800 hover:bg-rose-100">
+							Отказ
+						</button>
+					</div>
+				</div>
+
+				<h3 class="mt-4 mb-2 text-xs font-medium uppercase tracking-wide text-zinc-400">
+					История звонков
+				</h3>
+
+				<ul id="call-logs-list" class="divide-y divide-zinc-100 text-sm">
+					{callLogs.map((log) => (
+						<li class="flex items-start justify-between gap-3 py-2">
+							<div class="min-w-0">
+								<span class="mr-2 inline-block rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700">
+									{CALL_OUTCOME_LABELS[log.outcome]}
+								</span>
+								<span class="text-zinc-700">{log.summary || 'Без комментария'}</span>
+							</div>
+							<span class="shrink-0 text-xs tabular-nums text-zinc-400">
+								{log.created_at.slice(0, 16)}
+							</span>
+						</li>
+					))}
+				</ul>
+				<div id="call-logs-empty" class:list={['py-4 text-xs text-zinc-400', { hidden: callLogs.length > 0 }]}>
+					Звонков пока не зафиксировано
+				</div>
+			</section>
+		</div>
+
+		<!-- Right column: Business TODOs + Collapsible Call Script -->
+		<div class="space-y-5 lg:col-span-5">
+			<section class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
+				<h2 class="mb-3 text-sm font-semibold text-zinc-900">TODO по этому бизнесу</h2>
+
+				<form id="biz-todo-form" class="mb-3 space-y-2 rounded-md border border-zinc-200 bg-zinc-50/70 p-2.5">
+					<div class="flex gap-2">
+						<input
+							id="biz-todo-title"
+							type="text"
+							placeholder="Новая задача по клиенту..."
+							class="h-8 flex-1 rounded border border-zinc-300 bg-white px-2.5 text-sm focus:border-zinc-500 focus:outline-none"
+						/>
+						<button
+							type="submit"
+							class="h-8 cursor-pointer rounded bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-700"
+						>
+							+
+						</button>
+					</div>
+					<div class="grid grid-cols-2 gap-2">
+						<input
+							id="biz-todo-due"
+							type="date"
+							class="h-8 rounded border border-zinc-300 bg-white px-2 text-xs focus:border-zinc-500 focus:outline-none"
+						/>
+						<select
+							id="biz-todo-priority"
+							class="h-8 rounded border border-zinc-300 bg-white px-2 text-xs focus:border-zinc-500 focus:outline-none"
+						>
+							<option value="normal">{TODO_PRIORITY_LABELS.normal}</option>
+							<option value="high">{TODO_PRIORITY_LABELS.high}</option>
+							<option value="low">{TODO_PRIORITY_LABELS.low}</option>
+						</select>
+					</div>
+				</form>
+
+				<ul id="biz-todo-list" class="divide-y divide-zinc-100">
+					{todos.map((todo) => (
+						<li data-todo-id={todo.id} class="group flex items-start justify-between gap-2 py-2">
+							<label class="flex min-w-0 flex-1 cursor-pointer items-start gap-2">
+								<input
+									type="checkbox"
+									data-todo-toggle
+									checked={Boolean(todo.done)}
+									class="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-zinc-900"
+								/>
+								<div class="min-w-0 flex-1">
+									<div
+										data-todo-text
+										class:list={[
+											'text-sm',
+											todo.done ? 'text-zinc-400 line-through' : 'text-zinc-800',
+										]}
+									>
+										{todo.title}
+									</div>
+									{(todo.due_date || todo.priority === 'high') && (
+										<div class="mt-0.5 flex gap-1.5 text-[11px] text-zinc-400">
+											{todo.priority === 'high' && (
+												<span class="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-700">Важно</span>
+											)}
+											{todo.due_date && <span class="tabular-nums">до {todo.due_date}</span>}
+										</div>
+									)}
+								</div>
+							</label>
+							<button
+								type="button"
+								data-todo-delete
+								class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-zinc-400 opacity-50 hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100"
+							>
+								×
+							</button>
+						</li>
+					))}
+				</ul>
+				<div id="biz-todo-empty" class:list={['py-4 text-xs text-zinc-400', { hidden: todos.length > 0 }]}>
+					Задач по этому бизнесу пока нет
+				</div>
+			</section>
+
+			<!-- Expandable call script cheat sheet -->
+			<details class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs" open>
+				<summary class="flex cursor-pointer items-center justify-between text-sm font-semibold text-zinc-900 select-none">
+					<span>{script.title}</span>
+					<a href="/script" class="text-xs font-normal text-zinc-400 hover:text-zinc-700">
+						Редактировать
+					</a>
+				</summary>
+				<pre class="mt-3 whitespace-pre-wrap font-sans text-xs leading-relaxed text-zinc-600">{script.content}</pre>
+			</details>
+		</div>
+	</div>
+
+	<script define:vars={{ businessId: business.id }}>
+		window.__CRM_BUSINESS_ID__ = businessId;
+	</script>
+
+	<script>
+		import {
+			BUSINESS_STATUS_BADGES,
+			BUSINESS_STATUS_LABELS,
+			CALL_OUTCOME_LABELS,
+			type BusinessStatus,
+			type CallOutcome,
+		} from '../../lib/constants';
+
+		const businessId = (window as unknown as { __CRM_BUSINESS_ID__: number }).__CRM_BUSINESS_ID__;
+		const globalStatus = document.getElementById('global-status') as HTMLSpanElement;
+
+		function setGlobalStatus(text: string, isError = false): void {
+			globalStatus.textContent = text;
+			globalStatus.className = isError ? 'text-xs text-rose-600' : 'text-xs text-zinc-400';
+			if (!isError && text) {
+				window.setTimeout(() => {
+					globalStatus.textContent = '';
+				}, 2000);
+			}
+		}
+
+		// Profile form save
+		const form = document.getElementById('business-form') as HTMLFormElement;
+		const headerName = document.getElementById('header-biz-name') as HTMLElement;
+		const headerBadge = document.getElementById('header-status-badge') as HTMLElement;
+		const headerCalls = document.getElementById('header-calls-count') as HTMLElement;
+		const headerUpdated = document.getElementById('header-updated-at') as HTMLElement;
+
+		form.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const formData = new FormData(form);
+			const payload = {
+				name: String(formData.get('name') ?? ''),
+				category: String(formData.get('category') ?? ''),
+				region: String(formData.get('region') ?? ''),
+				city: String(formData.get('city') ?? ''),
+				address: String(formData.get('address') ?? ''),
+				phone: String(formData.get('phone') ?? ''),
+				contact_person: String(formData.get('contact_person') ?? ''),
+				website: String(formData.get('website') ?? ''),
+				status: String(formData.get('status') ?? 'new'),
+				amount: Number(formData.get('amount') ?? 0),
+				next_call_at: String(formData.get('next_call_at') ?? ''),
+				note: String(formData.get('note') ?? ''),
+			};
+
+			setGlobalStatus('Сохранение...');
+			const res = await fetch(`/api/businesses/${businessId}`, {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(payload),
+			});
+
+			if (!res.ok) {
+				setGlobalStatus('Ошибка сохранения', true);
+				return;
+			}
+
+			const updated = (await res.json()) as {
+				name: string;
+				status: BusinessStatus;
+				calls_count: number;
+				updated_at: string;
+			};
+			headerName.textContent = updated.name;
+			headerBadge.textContent = BUSINESS_STATUS_LABELS[updated.status];
+			headerBadge.className = `inline-block rounded border px-2 py-0.5 text-xs font-medium ${BUSINESS_STATUS_BADGES[updated.status]}`;
+			headerUpdated.textContent = updated.updated_at.slice(0, 16);
+			setGlobalStatus('Сохранено');
+		});
+
+		// Delete business
+		const deleteBtn = document.getElementById('delete-business-btn');
+		deleteBtn?.addEventListener('click', async () => {
+			if (!window.confirm('Удалить этот бизнес, все его звонки и задачи?')) return;
+			const res = await fetch(`/api/businesses/${businessId}`, { method: 'DELETE' });
+			if (res.ok) {
+				window.location.href = '/businesses';
+			}
+		});
+
+		// Quick call outcome logging
+		const callSummary = document.getElementById('call-summary') as HTMLInputElement;
+		const callNextDate = document.getElementById('call-next-date') as HTMLInputElement;
+		const callButtons = document.getElementById('call-outcome-buttons');
+		const callList = document.getElementById('call-logs-list') as HTMLUListElement;
+		const callEmpty = document.getElementById('call-logs-empty') as HTMLDivElement;
+
+		callButtons?.addEventListener('click', async (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLButtonElement)) return;
+			const outcome = target.dataset.outcome as CallOutcome | undefined;
+			if (!outcome) return;
+
+			setGlobalStatus('Запись звонка...');
+			const res = await fetch(`/api/businesses/${businessId}/calls`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					outcome,
+					summary: callSummary.value,
+					next_call_at: callNextDate.value,
+				}),
+			});
+
+			if (!res.ok) {
+				setGlobalStatus('Ошибка записи звонка', true);
+				return;
+			}
+
+			const result = (await res.json()) as {
+				call: { outcome: CallOutcome; summary: string; created_at: string };
+				business: {
+					status: BusinessStatus;
+					calls_count: number;
+					next_call_at: string;
+					note: string;
+					updated_at: string;
+				};
+			};
+
+			const li = document.createElement('li');
+			li.className = 'flex items-start justify-between gap-3 py-2';
+			const badge = document.createElement('span');
+			badge.className =
+				'mr-2 inline-block rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700';
+			badge.textContent = CALL_OUTCOME_LABELS[result.call.outcome];
+
+			const text = document.createElement('span');
+			text.className = 'text-zinc-700';
+			text.textContent = result.call.summary || 'Без комментария';
+
+			const left = document.createElement('div');
+			left.className = 'min-w-0';
+			left.append(badge, text);
+
+			const time = document.createElement('span');
+			time.className = 'shrink-0 text-xs tabular-nums text-zinc-400';
+			time.textContent = result.call.created_at.slice(0, 16);
+
+			li.append(left, time);
+			callList.prepend(li);
+			callEmpty.classList.add('hidden');
+
+			callSummary.value = '';
+			headerCalls.textContent = String(result.business.calls_count);
+			headerUpdated.textContent = result.business.updated_at.slice(0, 16);
+			headerBadge.textContent = BUSINESS_STATUS_LABELS[result.business.status];
+			headerBadge.className = `inline-block rounded border px-2 py-0.5 text-xs font-medium ${BUSINESS_STATUS_BADGES[result.business.status]}`;
+
+			const statusSelect = form.querySelector<HTMLSelectElement>('select[name="status"]');
+			const nextCallInput = form.querySelector<HTMLInputElement>('input[name="next_call_at"]');
+			const noteTextarea = form.querySelector<HTMLTextAreaElement>('textarea[name="note"]');
+			if (statusSelect) statusSelect.value = result.business.status;
+			if (nextCallInput) nextCallInput.value = result.business.next_call_at;
+			if (noteTextarea && result.call.summary) noteTextarea.value = result.business.note;
+
+			setGlobalStatus('Звонок записан');
+		});
+
+		// Business TODOs
+		const todoForm = document.getElementById('biz-todo-form') as HTMLFormElement;
+		const todoTitle = document.getElementById('biz-todo-title') as HTMLInputElement;
+		const todoDue = document.getElementById('biz-todo-due') as HTMLInputElement;
+		const todoPriority = document.getElementById('biz-todo-priority') as HTMLSelectElement;
+		const todoList = document.getElementById('biz-todo-list') as HTMLUListElement;
+		const todoEmpty = document.getElementById('biz-todo-empty') as HTMLDivElement;
+
+		function refreshBizTodoEmpty(): void {
+			todoEmpty.classList.toggle('hidden', todoList.querySelectorAll('li').length > 0);
+		}
+
+		todoForm.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const title = todoTitle.value.trim();
+			if (!title) return;
+
+			const res = await fetch('/api/todos', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					business_id: businessId,
+					title,
+					due_date: todoDue.value,
+					priority: todoPriority.value,
+				}),
+			});
+			if (!res.ok) return;
+
+			const created = (await res.json()) as {
+				id: number;
+				title: string;
+				due_date: string;
+				priority: string;
+			};
+
+			const li = document.createElement('li');
+			li.dataset.todoId = String(created.id);
+			li.className = 'group flex items-start justify-between gap-2 py-2';
+			li.innerHTML = `
+				<label class="flex min-w-0 flex-1 cursor-pointer items-start gap-2">
+					<input type="checkbox" data-todo-toggle class="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-zinc-900" />
+					<div class="min-w-0 flex-1">
+						<div data-todo-text class="text-sm text-zinc-800"></div>
+						<div class="mt-0.5 flex gap-1.5 text-[11px] text-zinc-400">
+							${created.priority === 'high' ? '<span class="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-700">Важно</span>' : ''}
+							${created.due_date ? `<span class="tabular-nums">до ${created.due_date}</span>` : ''}
+						</div>
+					</div>
+				</label>
+				<button type="button" data-todo-delete class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-zinc-400 opacity-50 hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100">×</button>
+			`;
+			(li.querySelector('[data-todo-text]') as HTMLElement).textContent = created.title;
+			todoList.prepend(li);
+			todoTitle.value = '';
+			todoDue.value = '';
+			todoPriority.value = 'normal';
+			refreshBizTodoEmpty();
+		});
+
+		todoList.addEventListener('change', async (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLInputElement) || !target.matches('[data-todo-toggle]')) return;
+			const li = target.closest<HTMLLIElement>('li[data-todo-id]');
+			if (!li) return;
+
+			const done = target.checked;
+			const textEl = li.querySelector<HTMLElement>('[data-todo-text]');
+			textEl?.classList.toggle('text-zinc-400', done);
+			textEl?.classList.toggle('line-through', done);
+			textEl?.classList.toggle('text-zinc-800', !done);
+
+			await fetch(`/api/todos/${li.dataset.todoId}`, {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ done }),
+			});
+		});
+
+		todoList.addEventListener('click', async (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLElement)) return;
+			const btn = target.closest<HTMLButtonElement>('[data-todo-delete]');
+			if (!btn) return;
+			const li = btn.closest<HTMLLIElement>('li[data-todo-id]');
+			if (!li) return;
+
+			const res = await fetch(`/api/todos/${li.dataset.todoId}`, { method: 'DELETE' });
+			if (res.ok) {
+				li.remove();
+				refreshBizTodoEmpty();
+			}
+		});
+	</script>
+</AppLayout>

@@ -1,16 +1,510 @@
 ---
+import AppLayout from '../layouts/AppLayout.astro';
+import UkraineMap from '../components/UkraineMap.astro';
+import {
+	BUSINESS_STATUS_BADGES,
+	BUSINESS_STATUS_LABELS,
+	TODO_PRIORITY_LABELS,
+} from '../lib/constants';
+import {
+	getDashboardSummary,
+	listBusinessOptions,
+	listTodos,
+	type BusinessOption,
+	type DashboardSummary,
+	type TodoItem,
+} from '../lib/db';
+import { getRegionShortName } from '../lib/regions';
+
+export const prerender = false;
+
+let summary: DashboardSummary = {
+	totalBusinesses: 0,
+	dueTodayCount: 0,
+	activePipelineCount: 0,
+	wonCount: 0,
+	pipelineAmount: 0,
+	wonAmount: 0,
+	regionStats: [],
+	callQueue: [],
+};
+let todos: TodoItem[] = [];
+let businessOptions: BusinessOption[] = [];
+let dbError = '';
+
+try {
+	[summary, todos, businessOptions] = await Promise.all([
+		getDashboardSummary(),
+		listTodos(),
+		listBusinessOptions(),
+	]);
+} catch (err) {
+	dbError = err instanceof Error ? err.message : 'Ошибка чтения D1';
+}
+
+const topRegions = [...summary.regionStats].sort((a, b) => b.total - a.total).slice(0, 6);
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<AppLayout title="Дашборд" activeNav="dashboard">
+	<a
+		slot="header-actions"
+		href="/businesses"
+		class="inline-flex h-8 items-center rounded-md bg-zinc-900 px-3 text-xs font-medium text-white transition hover:bg-zinc-700"
+	>
+		Таблица бизнесов →
+	</a>
+
+	{dbError && (
+		<div class="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+			Ошибка D1: {dbError}
+		</div>
+	)}
+
+	<!-- KPI cards -->
+	<section class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+		<a
+			href="/businesses"
+			class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs transition hover:border-zinc-300"
+		>
+			<div class="text-xs font-medium text-zinc-500">Всего бизнесов</div>
+			<div class="mt-1 text-2xl font-semibold tabular-nums text-zinc-900">
+				{summary.totalBusinesses}
+			</div>
+			<div class="mt-1 text-xs text-zinc-400">Открыть таблицу →</div>
+		</a>
+
+		<a
+			href="/businesses?dueToday=1"
+			class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs transition hover:border-zinc-300"
+		>
+			<div class="text-xs font-medium text-zinc-500">Звонков на сегодня</div>
+			<div class="mt-1 text-2xl font-semibold tabular-nums text-amber-600">
+				{summary.dueTodayCount}
+			</div>
+			<div class="mt-1 text-xs text-zinc-400">Просроченные и «Перезвонить»</div>
+		</a>
+
+		<div class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
+			<div class="text-xs font-medium text-zinc-500">В работе / КП</div>
+			<div class="mt-1 text-2xl font-semibold tabular-nums text-indigo-600">
+				{summary.activePipelineCount}
+			</div>
+			<div class="mt-1 text-xs text-zinc-400">
+				Потенциал: {summary.pipelineAmount.toLocaleString('ru-RU')} ₴
+			</div>
+		</div>
+
+		<div class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs">
+			<div class="text-xs font-medium text-zinc-500">Клиентов закрыто</div>
+			<div class="mt-1 text-2xl font-semibold tabular-nums text-emerald-600">
+				{summary.wonCount}
+			</div>
+			<div class="mt-1 text-xs text-zinc-400">
+				Сумма: {summary.wonAmount.toLocaleString('ru-RU')} ₴
+			</div>
+		</div>
+	</section>
+
+	<!-- Map + TODO split -->
+	<section class="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
+		<!-- Ukraine Map -->
+		<div class="rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs lg:col-span-7">
+			<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+				<div>
+					<h2 class="text-sm font-semibold text-zinc-900">Карта Украины</h2>
+					<p class="text-xs text-zinc-400">Покрытие базы бизнесов по областям</p>
+				</div>
+				<div id="selected-region-box" class="hidden items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs">
+					<span id="selected-region-title" class="font-semibold text-zinc-900"></span>
+					<span id="selected-region-stats" class="text-zinc-500"></span>
+					<a
+						id="selected-region-link"
+						href="/businesses"
+						class="ml-1 font-medium text-emerald-700 hover:underline"
+					>
+						Открыть →
+					</a>
+				</div>
+			</div>
+
+			<UkraineMap regionStats={summary.regionStats} />
+
+			{topRegions.length > 0 && (
+				<div class="mt-3 flex flex-wrap items-center gap-1.5 border-t border-zinc-100 pt-3">
+					<span class="mr-1 text-xs text-zinc-400">Топ области:</span>
+					{topRegions.map((item) => (
+						<a
+							href={`/businesses?region=${item.region}`}
+							class="inline-flex items-center gap-1.5 rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-100"
+						>
+							<span>{getRegionShortName(item.region)}</span>
+							<span class="font-semibold tabular-nums text-zinc-900">{item.total}</span>
+						</a>
+					))}
+				</div>
+			)}
+		</div>
+
+		<!-- Business-linked TODOs -->
+		<div class="flex flex-col rounded-lg border border-zinc-200 bg-white p-4 shadow-2xs lg:col-span-5">
+			<div class="mb-3 flex items-center justify-between">
+				<div>
+					<h2 class="text-sm font-semibold text-zinc-900">TODO по бизнесам</h2>
+					<p class="text-xs text-zinc-400">Выделите бизнес из базы и запишите задачу</p>
+				</div>
+				<span id="todo-counter" class="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium tabular-nums text-zinc-600">
+					{todos.filter((t) => !t.done).length} активных
+				</span>
+			</div>
+
+			<form id="todo-form" class="mb-3 space-y-2 rounded-md border border-zinc-200 bg-zinc-50/70 p-2.5">
+				<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+					<select
+						id="todo-business"
+						class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-xs text-zinc-800 focus:border-zinc-500 focus:outline-none"
+					>
+						<option value="">Без привязки к бизнесу</option>
+						{businessOptions.map((biz) => (
+							<option value={biz.id}>
+								{biz.name}{biz.city ? ` (${biz.city})` : ''}
+							</option>
+						))}
+					</select>
+
+					<div class="grid grid-cols-2 gap-2">
+						<input
+							id="todo-due"
+							type="date"
+							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-xs text-zinc-700 focus:border-zinc-500 focus:outline-none"
+						/>
+						<select
+							id="todo-priority"
+							class="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-xs text-zinc-700 focus:border-zinc-500 focus:outline-none"
+						>
+							<option value="normal">{TODO_PRIORITY_LABELS.normal}</option>
+							<option value="high">{TODO_PRIORITY_LABELS.high}</option>
+							<option value="low">{TODO_PRIORITY_LABELS.low}</option>
+						</select>
+					</div>
+				</div>
+
+				<div class="flex gap-2">
+					<input
+						id="todo-title"
+						type="text"
+						placeholder="Что сделать: позвонить, отправить КП..."
+						class="h-8 flex-1 rounded border border-zinc-300 bg-white px-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:outline-none"
+					/>
+					<button
+						type="submit"
+						class="h-8 cursor-pointer rounded bg-zinc-900 px-3 text-xs font-medium text-white transition hover:bg-zinc-700"
+					>
+						Добавить
+					</button>
+				</div>
+			</form>
+
+			<ul id="todo-list" class="max-h-[340px] flex-1 divide-y divide-zinc-100 overflow-y-auto">
+				{todos.map((todo) => (
+					<li
+						data-todo-id={todo.id}
+						data-done={todo.done}
+						class="group flex items-start justify-between gap-2 py-2"
+					>
+						<label class="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
+							<input
+								type="checkbox"
+								data-todo-toggle
+								checked={Boolean(todo.done)}
+								class="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-zinc-300 accent-zinc-900"
+							/>
+							<div class="min-w-0 flex-1">
+								<div
+									data-todo-text
+									class:list={[
+										'text-sm leading-snug',
+										todo.done ? 'text-zinc-400 line-through' : 'text-zinc-800',
+									]}
+								>
+									{todo.title}
+								</div>
+								<div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-400">
+									{todo.business_id && todo.business_name && (
+										<a
+											href={`/businesses/${todo.business_id}`}
+											class="inline-flex items-center rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-medium text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100"
+										>
+											{todo.business_name}
+										</a>
+									)}
+									{todo.priority === 'high' && (
+										<span class="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-700">
+											Важно
+										</span>
+									)}
+									{todo.due_date && (
+										<span class="tabular-nums">до {todo.due_date}</span>
+									)}
+								</div>
+							</div>
+						</label>
+
+						<button
+							type="button"
+							data-todo-delete
+							title="Удалить задачу"
+							class="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded text-zinc-400 opacity-50 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100"
+						>
+							×
+						</button>
+					</li>
+				))}
+			</ul>
+
+			<div
+				id="todo-empty"
+				class:list={[
+					'py-8 text-center text-xs text-zinc-400',
+					{ hidden: todos.length > 0 },
+				]}
+			>
+				Задач пока нет — выберите бизнес выше и добавьте первую задачу
+			</div>
+		</div>
+	</section>
+
+	<!-- Call queue -->
+	<section class="rounded-lg border border-zinc-200 bg-white shadow-2xs">
+		<div class="flex items-center justify-between border-b border-zinc-200 px-4 py-3">
+			<div>
+				<h2 class="text-sm font-semibold text-zinc-900">Очередь обзвона</h2>
+				<p class="text-xs text-zinc-400">Кому позвонить в первую очередь (фоллоу-апы, «Перезвонить», новые)</p>
+			</div>
+			<a href="/businesses" class="text-xs font-medium text-zinc-600 hover:text-zinc-900">
+				Все бизнесы →
+			</a>
+		</div>
+
+		{summary.callQueue.length === 0 ? (
+			<div class="px-4 py-8 text-center text-sm text-zinc-400">
+				Пока нет бизнесов для обзвона. <a href="/businesses" class="font-medium text-zinc-800 underline">Добавить первый бизнес</a>
+			</div>
+		) : (
+			<div class="overflow-x-auto">
+				<table class="w-full border-collapse text-left text-sm">
+					<thead>
+						<tr class="border-b border-zinc-100 bg-zinc-50/70 text-xs font-medium text-zinc-500">
+							<th class="px-4 py-2">Компания</th>
+							<th class="px-3 py-2">Город / Область</th>
+							<th class="px-3 py-2">Телефон</th>
+							<th class="px-3 py-2">Статус</th>
+							<th class="px-3 py-2">След. звонок</th>
+							<th class="px-3 py-2">Заметка</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-zinc-100">
+						{summary.callQueue.map((biz) => (
+							<tr class="hover:bg-zinc-50/70">
+								<td class="px-4 py-2 font-medium">
+									<a href={`/businesses/${biz.id}`} class="text-zinc-900 hover:underline">
+										{biz.name}
+									</a>
+									{biz.category && (
+										<span class="ml-1.5 text-xs font-normal text-zinc-400">{biz.category}</span>
+									)}
+								</td>
+								<td class="px-3 py-2 text-xs text-zinc-600">
+									{[biz.city, biz.region ? getRegionShortName(biz.region) : ''].filter(Boolean).join(', ') || '—'}
+								</td>
+								<td class="px-3 py-2 text-xs tabular-nums">
+									{biz.phone ? (
+										<a href={`tel:${biz.phone}`} class="font-medium text-emerald-700 hover:underline">
+											{biz.phone}
+										</a>
+									) : (
+										<span class="text-zinc-400">—</span>
+									)}
+								</td>
+								<td class="px-3 py-2">
+									<span class={`inline-block rounded border px-2 py-0.5 text-[11px] font-medium ${BUSINESS_STATUS_BADGES[biz.status]}`}>
+										{BUSINESS_STATUS_LABELS[biz.status]}
+									</span>
+								</td>
+								<td class="px-3 py-2 text-xs tabular-nums text-zinc-600">
+									{biz.next_call_at || '—'}
+								</td>
+								<td class="max-w-[260px] truncate px-3 py-2 text-xs text-zinc-500" title={biz.note}>
+									{biz.note || '—'}
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+		)}
+	</section>
+
+	<script>
+		interface TodoResponseItem {
+			id: number;
+			business_id: number | null;
+			business_name: string | null;
+			title: string;
+			due_date: string;
+			priority: 'low' | 'normal' | 'high';
+			done: number;
+		}
+
+		// Region selection from UkraineMap
+		const regionBox = document.getElementById('selected-region-box');
+		const regionTitle = document.getElementById('selected-region-title');
+		const regionStats = document.getElementById('selected-region-stats');
+		const regionLink = document.getElementById('selected-region-link') as HTMLAnchorElement | null;
+
+		window.addEventListener('region:select', (event) => {
+			const detail = (event as CustomEvent<{
+				id: string;
+				name: string;
+				total: number;
+				won: number;
+				active: number;
+				amount: number;
+			}>).detail;
+			if (!regionBox || !regionTitle || !regionStats || !regionLink) return;
+
+			regionTitle.textContent = detail.name;
+			regionStats.textContent = `всего ${detail.total} · в работе ${detail.active} · клиентов ${detail.won}`;
+			regionLink.href = `/businesses?region=${encodeURIComponent(detail.id)}`;
+			regionBox.classList.remove('hidden');
+			regionBox.classList.add('flex');
+		});
+
+		// TODO CRUD
+		const todoForm = document.getElementById('todo-form') as HTMLFormElement | null;
+		const todoBizSelect = document.getElementById('todo-business') as HTMLSelectElement | null;
+		const todoDueInput = document.getElementById('todo-due') as HTMLInputElement | null;
+		const todoPrioritySelect = document.getElementById('todo-priority') as HTMLSelectElement | null;
+		const todoTitleInput = document.getElementById('todo-title') as HTMLInputElement | null;
+		const todoList = document.getElementById('todo-list') as HTMLUListElement | null;
+		const todoEmpty = document.getElementById('todo-empty') as HTMLDivElement | null;
+		const todoCounter = document.getElementById('todo-counter') as HTMLSpanElement | null;
+
+		function refreshTodoCounter(): void {
+			if (!todoList || !todoCounter || !todoEmpty) return;
+			const items = todoList.querySelectorAll<HTMLLIElement>('li[data-todo-id]');
+			let active = 0;
+			items.forEach((li) => {
+				if (li.dataset.done !== '1') active += 1;
+			});
+			todoCounter.textContent = `${active} активных`;
+			todoEmpty.classList.toggle('hidden', items.length > 0);
+		}
+
+		function escapeHtml(text: string): string {
+			const div = document.createElement('div');
+			div.textContent = text;
+			return div.innerHTML;
+		}
+
+		function buildTodoItem(todo: TodoResponseItem): HTMLLIElement {
+			const li = document.createElement('li');
+			li.dataset.todoId = String(todo.id);
+			li.dataset.done = String(todo.done);
+			li.className = 'group flex items-start justify-between gap-2 py-2';
+
+			const bizBadge =
+				todo.business_id && todo.business_name
+					? `<a href="/businesses/${todo.business_id}" class="inline-flex items-center rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-medium text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100">${escapeHtml(todo.business_name)}</a>`
+					: '';
+
+			const priorityBadge =
+				todo.priority === 'high'
+					? '<span class="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-700">Важно</span>'
+					: '';
+
+			const dueBadge = todo.due_date
+				? `<span class="tabular-nums">до ${escapeHtml(todo.due_date)}</span>`
+				: '';
+
+			li.innerHTML = `
+				<label class="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
+					<input type="checkbox" data-todo-toggle ${todo.done ? 'checked' : ''} class="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-zinc-300 accent-zinc-900" />
+					<div class="min-w-0 flex-1">
+						<div data-todo-text class="text-sm leading-snug ${todo.done ? 'text-zinc-400 line-through' : 'text-zinc-800'}"></div>
+						<div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-400">
+							${bizBadge}${priorityBadge}${dueBadge}
+						</div>
+					</div>
+				</label>
+				<button type="button" data-todo-delete title="Удалить задачу" class="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded text-zinc-400 opacity-50 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100">×</button>
+			`;
+			(li.querySelector('[data-todo-text]') as HTMLElement).textContent = todo.title;
+			return li;
+		}
+
+		todoForm?.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			if (!todoTitleInput) return;
+			const title = todoTitleInput.value.trim();
+			if (!title) {
+				todoTitleInput.focus();
+				return;
+			}
+
+			const res = await fetch('/api/todos', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					business_id: todoBizSelect?.value ? Number(todoBizSelect.value) : null,
+					title,
+					due_date: todoDueInput?.value ?? '',
+					priority: todoPrioritySelect?.value ?? 'normal',
+				}),
+			});
+			if (!res.ok) return;
+
+			const created = (await res.json()) as TodoResponseItem;
+			todoList?.prepend(buildTodoItem(created));
+			todoTitleInput.value = '';
+			if (todoDueInput) todoDueInput.value = '';
+			if (todoPrioritySelect) todoPrioritySelect.value = 'normal';
+			refreshTodoCounter();
+		});
+
+		todoList?.addEventListener('change', async (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLInputElement) || !target.matches('[data-todo-toggle]')) return;
+			const li = target.closest<HTMLLIElement>('li[data-todo-id]');
+			if (!li) return;
+
+			const done = target.checked;
+			const textEl = li.querySelector<HTMLElement>('[data-todo-text]');
+			li.dataset.done = done ? '1' : '0';
+			textEl?.classList.toggle('text-zinc-400', done);
+			textEl?.classList.toggle('line-through', done);
+			textEl?.classList.toggle('text-zinc-800', !done);
+			refreshTodoCounter();
+
+			await fetch(`/api/todos/${li.dataset.todoId}`, {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ done }),
+			});
+		});
+
+		todoList?.addEventListener('click', async (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLElement)) return;
+			const btn = target.closest<HTMLButtonElement>('[data-todo-delete]');
+			if (!btn) return;
+			const li = btn.closest<HTMLLIElement>('li[data-todo-id]');
+			if (!li) return;
+
+			const res = await fetch(`/api/todos/${li.dataset.todoId}`, { method: 'DELETE' });
+			if (res.ok) {
+				li.remove();
+				refreshTodoCounter();
+			}
+		});
+	</script>
+</AppLayout>
